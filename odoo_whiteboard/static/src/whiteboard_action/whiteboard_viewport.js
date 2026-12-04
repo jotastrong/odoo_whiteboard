@@ -10,8 +10,12 @@ export const ZOOM_MAX = 4;
 export const ZOOM_STEPS = [0.1, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
 export const FIT_MARGIN = 40;
 
-/** Largest PNG we try to produce, in pixels (browsers refuse much bigger canvases). */
-export const EXPORT_MAX_PIXELS = 32 * 1024 * 1024;
+/**
+ * Largest export canvas we try to produce: browsers refuse bigger ones
+ * (iOS Safari ~16.7 MP; Chromium ~32 767 px per side).
+ */
+export const EXPORT_MAX_PIXELS = 16 * 1024 * 1024;
+export const EXPORT_MAX_SIDE = 16384;
 
 const EPSILON = 0.001;
 
@@ -101,8 +105,15 @@ export function fitTransform(bounds, width, height, margin = FIT_MARGIN) {
     ];
 }
 
-/** Multiplier that keeps an export of ``bounds`` under ``maxPixels``. */
-export function exportMultiplier(bounds, wanted = 1, maxPixels = EXPORT_MAX_PIXELS) {
+/** Multiplier that keeps an export of ``bounds`` within the browser limits. */
+export function exportMultiplier(
+    bounds, wanted = 1, maxPixels = EXPORT_MAX_PIXELS, maxSide = EXPORT_MAX_SIDE,
+) {
     const pixels = bounds.width * bounds.height * wanted * wanted;
-    return pixels > maxPixels ? wanted * Math.sqrt(maxPixels / pixels) : wanted;
+    return Math.min(
+        wanted,
+        pixels > maxPixels ? wanted * Math.sqrt(maxPixels / pixels) : wanted,
+        maxSide / bounds.width,
+        maxSide / bounds.height,
+    );
 }
