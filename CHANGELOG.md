@@ -22,6 +22,17 @@ ODOO_MAJOR.MODULE_MAJOR.MODULE_MINOR.PATCH
   lost. On shared boards it takes turns editing (green / amber border).
   A denied turn drops only the change that needed it; older unsaved work
   stays on screen with the conflict choices.
+- Zoom and panning: zoom buttons, percentage (click for 100 %) and fit to
+  content; Ctrl/Cmd + wheel or pinch zooms towards the cursor, the wheel
+  pans, Space + drag or middle-button drag pans. New shapes appear in the
+  centre of the visible area. The view is never saved.
+
+### Changed
+
+- The canvas fills the visible area (no fixed minimum size with scrollbars);
+  larger boards are reached by panning and zoom.
+- PNG export and thumbnails cover the whole board at 100 % (the canvas area
+  grown to include every object), independent of the current view.
 - Optional addon `odoo_whiteboard_share`: share a board with internal users
   as editor or viewer.
 
