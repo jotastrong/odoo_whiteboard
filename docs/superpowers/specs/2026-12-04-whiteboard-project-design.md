@@ -32,7 +32,10 @@ fuera.
 **No-objetivos**
 - Edición en tiempo real o simultánea.
 - Mostrar tareas, horas, hitos ni otros datos del proyecto más allá de los cuatro campos.
-- Vincular a otros modelos (oportunidades del CRM, etc.). El punto de extensión lo permitiría
+- Vincular a otros modelos (oportunidades del CRM, etc.).
+- Ver o programar **actividades** de Odoo desde la pizarra (JP: "si queda fuera en esta etapa no
+  hay problema"). Candidato para una etapa siguiente: lista de actividades pendientes del
+  proyecto/tarea vinculado y botón "Programar actividad" con el diálogo estándar. El punto de extensión lo permitiría
   más adelante, pero no se construye ahora.
 - Ver las pizarras desde la ficha del proyecto (pestaña o botón inteligente en Proyectos).
 - Activar etapas de proyecto en producción. Es configuración de producción y decide JP.
@@ -215,6 +218,40 @@ el turno, volver a modo vista) y recién entonces navega. Si el guardado falla, 
 
 Tras vincular o quitar, el panel se refresca con `reload()`. Vincular no cuenta como edición del
 dibujo: no pide el turno ni cambia la revisión del lienzo. Debe funcionar en modo vista.
+
+**Tarea opcional (pedido de JP, 04-12-2026: "es ampliar un botón más"):** además del proyecto,
+la pizarra puede vincularse a **una tarea de ese proyecto**.
+- `whiteboard.board.task_id` (Many2one a `project.task`, `ondelete="set null"`, indexado). Solo se
+  puede vincular una tarea cuya `project_id` sea el proyecto vinculado; cambiar o quitar el
+  proyecto quita la tarea. Mismos permisos que el proyecto (solo el dueño).
+- Datos (`extras["task"]`), con los permisos de quien mira: `false` sin tarea;
+  `{ no_access: true }` si no la puede leer; si no
+  `{ id, name, assignee_names, stage_name, date_deadline, other_project }`, donde
+  `other_project` es verdadero si la tarea fue movida a otro proyecto (el panel lo avisa:
+  "La tarea está en otro proyecto").
+- El panel muestra la tarea bajo el proyecto (nombre, asignados, etapa = columna del tablero,
+  fecha límite). Clic → abre la tarea (formulario estándar), con el mismo "Terminar antes de
+  navegar".
+- "Vincular tarea" (dueño, solo con proyecto vinculado): selector de tareas del proyecto, con
+  "Nuevo" que abre la ventana rápida de tareas de Odoo (`project.quick_create_task_form`) con
+  el proyecto ya puesto; al guardar queda vinculada. "Quitar tarea" la desvincula.
+- **"Por hacer" también (pedido de JP, mismo día: "y to do también"):** en Odoo un "Por hacer"
+  es una `project.task` **sin proyecto**, privada de sus asignados. Por eso `task_id` acepta
+  también una tarea sin proyecto, y en ese caso **no exige** proyecto vinculado (la pizarra puede
+  tener solo un "Por hacer", solo un proyecto, o proyecto + tarea de ese proyecto). Cambiar o
+  quitar el proyecto solo limpia la tarea si esta pertenece a un proyecto.
+- El panel muestra el "Por hacer" con el rótulo "Por hacer" en vez de "Tarea". Como los "Por
+  hacer" son privados, los demás miembros de la pizarra normalmente verán "Sin acceso"; es lo
+  esperado.
+- "Vincular por hacer" (dueño): selector de sus "Por hacer" (`project_id = False`, asignados al
+  usuario) con "Nuevo". Si `project_todo` está instalado se usa su ventana rápida
+  (`project_todo.project_task_view_todo_quick_create_form`); si no, la de tareas sin proyecto.
+  El módulo **no depende** de `project_todo` (sigue dependiendo solo de `project`, Community).
+- **Aviso al vincular un "Por hacer"** (pedido de JP): antes de vincularlo se muestra una
+  confirmación: "Este Por hacer es personal. Si compartes esta pizarra, podrías compartir
+  información personal. ¿Vincularlo igual?" (en inglés con traducción). Los permisos de Odoo se
+  mantienen: quien no puede leer el "Por hacer" sigue viendo "Sin acceso".
+- Una pizarra, como máximo una tarea o "Por hacer".
 
 **Lista de pizarras en el backend:** columna y filtro "Proyecto" en la vista de lista de
 pizarras, y agrupar por proyecto.

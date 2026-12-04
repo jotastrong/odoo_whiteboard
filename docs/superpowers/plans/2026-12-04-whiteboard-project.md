@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Toda pizarra abre en modo vista con Editar/Terminar; un módulo nuevo vincula la pizarra a un proyecto de Odoo y muestra su panel.
+**Goal:** Toda pizarra abre en modo vista con Editar/Terminar; un módulo nuevo vincula la pizarra a un proyecto de Odoo (y, opcionalmente, a una tarea de ese proyecto o a un "Por hacer") y muestra su panel.
 
 **Architecture:** El núcleo `odoo_whiteboard` gana `state.editing`, los botones Editar/Terminar, un hook de servidor `_board_payload_extras` y una categoría de registro `odoo_whiteboard.board_panels` que renderiza paneles sobre el lienzo. `odoo_whiteboard_share` pasa a tomar el turno al apretar Editar y gana `release_board_lock`. El módulo nuevo `odoo_whiteboard_project` agrega `project_id`, los datos del panel vía extras y un panel OWL registrado en la categoría.
 
@@ -159,14 +159,17 @@ def test_same_user_two_tabs_share_turn(self):
 
 **Files:**
 - Create: `odoo_whiteboard_project/__init__.py`, `__manifest__.py`, `models/__init__.py`, `models/whiteboard_board.py`, `views/whiteboard_board_views.xml`, `security/` (no hace falta ACL nueva), `static/description/icon.png` (copia del `icon.png` del núcleo), `i18n/es.po`, `README.md`, `tests/__init__.py`, `tests/test_board_project.py`
-- Modify: `whiteboard_dev/wb-test.sh` (agregar `odoo_whiteboard_project` a `MODULES`/`TAGS` si existe el directorio), `whiteboard_dev/seed_synthetic.py` (proyecto "Proyecto Demo" con responsable Juan Pérez y uno privado "Proyecto Privado Demo" con `privacy_visibility="followers"`; dar a Juan y María grupo Proyecto usuario)
+- Modify: `whiteboard_dev/wb-test.sh` (agregar `odoo_whiteboard_project` a `MODULES`/`TAGS` si existe el directorio), `whiteboard_dev/seed_synthetic.py` (proyecto "Proyecto Demo" con responsable Juan Pérez y uno privado "Proyecto Privado Demo" con `privacy_visibility="followers"`; tarea "Tarea Demo" en "Proyecto Demo" asignada a María Soto; dar a Juan y María grupo Proyecto usuario)
 
 **Interfaces:**
 - Manifest: `"depends": ["odoo_whiteboard", "project"]`, `license: LGPL-3`, `version: 20.0.1.0.0`, assets en `web.assets_backend` (Task 6).
 - `project_id = fields.Many2one("project.project", ondelete="set null", index=True)`.
+- `task_id = fields.Many2one("project.task", ondelete="set null", index=True)`; `set_board_project` con proyecto distinto o `False` limpia `task_id` solo si la tarea tiene proyecto (un "Por hacer" se conserva).
+- `@api.model set_board_task(self, board_id, task_id) -> dict`: requiere `can_manage` (`"forbidden"`); acepta una tarea con `task.project_id == board.project_id` (requiere proyecto vinculado) **o** un "Por hacer" (`not task.project_id`, sin exigir proyecto); cualquier otra → `{"ok": False, "error": "task_project"}`; tarea ilegible → `"task_access"`; `False` desvincula. Éxito → `{"ok": True, "task": _board_task_info(board)}`.
+- `_board_task_info(self, board) -> dict | False`: `False` sin tarea; `{"no_access": True}`; si no `{"id", "name", "assignee_names", "stage_name", "date_deadline", "other_project", "is_todo"}` (`date_deadline` como string Odoo o `False`; `assignee_names` lista de nombres; `is_todo` = `not task.project_id`; `other_project` = `bool(task.project_id) and task.project_id != board.project_id`; `stage_name` de `stage_id` o, para "Por hacer", de `personal_stage_id`).
 - `@api.model set_board_project(self, board_id, project_id) -> dict`: `project_id` int o `False`. Requiere `_board_permissions(board)["can_manage"]`; si no → `{"ok": False, "error": "forbidden"}`. Si `project_id` y el usuario no puede leer el proyecto → `{"ok": False, "error": "project_access"}`. Éxito → `{"ok": True, "project": _board_project_info(board)}`. No toca `revision` ni el turno.
 - `_board_project_info(self, board) -> dict | False`: `False` sin proyecto; `{"no_access": True}` si no lo puede leer; `{"id", "name", "archived": True}` si archivado; si no `{"id", "name", "user_name", "stage_name", "status", "status_label", "archived": False}`; `stage_name` es `False` si el usuario no está en `project.group_project_stages`.
-- `_board_payload_extras` → `{**super(), "project": self._board_project_info(board)}`.
+- `_board_payload_extras` → `{**super(), "project": self._board_project_info(board), "task": self._board_task_info(board)}`.
 - `_check_board_write_fields`: un no-dueño no puede escribir `project_id` (AccessError).
 - Vista lista/búsqueda de pizarras: columna `project_id`, filtro y agrupar por proyecto.
 
@@ -180,6 +183,16 @@ def test_same_user_two_tabs_share_turn(self):
   - `test_archived_project`: `archived is True`.
   - `test_deleted_project_unlinks`: `project.unlink()` → `extras["project"] is False`.
   - `test_link_does_not_bump_revision`.
+  - `test_link_task_of_project`: `extras["task"]["name"]`, `assignee_names == ["María Soto"]`, `other_project is False`.
+  - `test_task_from_other_project_rejected`: `error == "task_project"`.
+  - `test_task_requires_project`: tarea con proyecto y pizarra sin proyecto → `error == "task_project"`.
+  - `test_link_todo_without_project`: "Por hacer" de la dueña sin proyecto vinculado → `ok`, `is_todo is True`.
+  - `test_unlinking_project_keeps_todo`.
+  - `test_todo_of_other_user_not_readable`: miembro ve `{"no_access": True}`.
+  - `test_changing_project_clears_task` y `test_unlinking_project_clears_task`.
+  - `test_task_moved_to_other_project_flagged`: `other_project is True`.
+  - `test_task_without_access`: `{"no_access": True}`.
+  - `test_deleted_task_unlinks`.
   - `test_manifest_depends_community_only`: `depends ⊆ {"odoo_whiteboard", "project"}`.
 - [ ] **Step 2:** `wb-test.sh test /odoo_whiteboard_project` → Expected: fallan (módulo sin modelos).
 - [ ] **Step 3:** Implementar.
@@ -198,11 +211,14 @@ def test_same_user_two_tabs_share_turn(self):
 - Panel: `registry.category("odoo_whiteboard.board_panels").add("project", { Component: BoardProjectPanel, sequence: 10 })`.
   - Clic en el nombre: `await props.finishEditing()`; si true → `orm.call("project.project", "action_view_tasks", [[id]])` y `action.doAction(result)` (misma pestaña; "Atrás" vuelve a la pizarra por `params.board_id`).
   - Vincular/Cambiar (solo `permissions.can_manage`): `SelectCreateDialog` de `@web/views/view_dialogs/select_create_dialog` sobre `project.project`; "Nuevo" abre `FormViewDialog` con `viewId` de `project.project_project_view_form_simplified` (buscar id con `orm.call("ir.model.data", "check_object_reference", ["project", "project_project_view_form_simplified"])` o equivalente Odoo 20 verificado), y al guardar vincula el id creado. "Nuevo" solo si el usuario tiene permiso de crear proyectos (`user.checkAccessRight`/`has_access` Odoo 20). Tras vincular/quitar: `props.reload()`.
+  - Sección tarea (si hay proyecto): nombre, asignados, etapa, fecha límite (DD-MM-AAAA en es); clic → `finishEditing()` y luego `doAction({type: "ir.actions.act_window", res_model: "project.task", res_id, views: [[false, "form"]]})`. "Link task"→"Vincular tarea" / "Remove task"→"Quitar tarea" (solo `can_manage`): `SelectCreateDialog` sobre `project.task` con dominio `[["project_id", "=", project.id]]`; "New" abre `FormViewDialog` con `project.quick_create_task_form` y contexto `default_project_id`. Al elegir o crear un "Por hacer", antes de `set_board_task` se muestra `ConfirmationDialog` con "This to-do is personal. If you share this board, you may be sharing personal information. Link it anyway?"→"Este Por hacer es personal. Si compartes esta pizarra, podrías compartir información personal. ¿Vincularlo igual?"; cancelar no vincula (un "Por hacer" recién creado queda creado, sin vincular). `is_todo` → rótulo "To-do"→"Por hacer" y botón "Link to-do"→"Vincular por hacer" (selector dominio `[["project_id", "=", false], ["user_ids", "in", [uid]]]`; "New" con `project_todo.project_task_view_todo_quick_create_form` si existe, si no `project.quick_create_task_form` sin `default_project_id`); `other_project` → aviso "The task is in another project"→"La tarea está en otro proyecto".
   - Estado como punto de color por `status` (on_track verde, at_risk ámbar, off_track rojo, on_hold gris, to_define sin color, done azul) + `status_label`.
 
 - [ ] **Step 1: E2E que fallan:**
   - `project_panel.js`: pizarra vinculada a "Proyecto Demo" → `.o_wb_project_panel` muestra nombre, "Juan Pérez", estado; sin fila de etapa (grupo no activado); visible en modo vista; clic → URL/acción del proyecto, `history.back()` → pizarra en modo vista con el mismo `boardId`.
   - `project_link_create.js`: dueño, pizarra sin proyecto → "Link project" → "New" → nombre "Proyecto E2E <ts>" → guardar → panel lo muestra; editor (Juan) no ve el botón.
+  - `project_todo.js`: dueño sin proyecto → "Link to-do" → elegir "Por hacer" existente → aparece el aviso; "Cancelar" no vincula; repetir y confirmar → panel con rótulo "To-do"/"Por hacer"; clic → formulario; Atrás → pizarra.
+  - `project_task.js`: dueño con proyecto → "Link task" → "New" → "Tarea E2E <ts>" → panel la muestra; clic → formulario de la tarea, `history.back()` → pizarra; "Remove task" la quita.
   - `project_no_access.js`: pizarra compartida vinculada al privado → Pedro (lector, sin acceso al proyecto) ve "Project not accessible"/"Proyecto sin acceso" y el clic no navega.
 - [ ] **Step 2:** Ejecutar → `pass: false`.
 - [ ] **Step 3:** Implementar.
