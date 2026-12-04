@@ -1414,12 +1414,29 @@
  * Zoom controls (view only: available to every role)
  * ------------------------------------------------------------------------- */
 
-.o_whiteboard_zoom {
+/* Edit/Done bar next to the zoom controls (bottom right of the canvas). */
+.o_whiteboard_view_controls {
   position: absolute;
   right: 18px;
   bottom: 18px;
   z-index: 6;
 
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.o_whiteboard_editbar {
+  display: inline-flex;
+  padding: 4px;
+
+  border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius-lg);
+  background: var(--wb-surface);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+
+.o_whiteboard_zoom {
   display: inline-flex;
   align-items: center;
   gap: 2px;

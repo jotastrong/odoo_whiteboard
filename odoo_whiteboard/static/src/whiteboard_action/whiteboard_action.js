@@ -46,6 +46,9 @@ const AUTOSAVE_RETRY_MS = 10000;
 const TURN_POLL_MS = 3000;      // how often an open shared board checks the turn
 const TURN_RENEW_MS = 10000;    // renew the held turn at most this often
 
+// Edit mode closes itself (saving first) after this long without changes.
+const EDIT_IDLE_MS = 5 * 60 * 1000;
+
 // Used when the server payload has no "permissions" (older server code).
 const OWNER_PERMISSIONS = Object.freeze({
     is_owner: true,
@@ -113,6 +116,8 @@ export class WhiteboardAction extends Component {
             panning: false,
             boardRevision: null,
             dirty: false,
+            // Boards open in view mode; "Edit" enters edit mode, "Done" leaves it.
+            editing: false,
             canUndo: false,
             canRedo: false,
 
@@ -181,6 +186,8 @@ export class WhiteboardAction extends Component {
         this._turnRenewAfter = 0;
         this._turnPromise = null;
         this._turnPollTimer = null;
+        this._editIdleMs = EDIT_IDLE_MS;
+        this._editIdleTimer = null;
 
         this._beforeUnload = (ev) => {
             if (!this.state.dirty) {
@@ -474,6 +481,7 @@ export class WhiteboardAction extends Component {
             }
 
             this._cancelAutosave();
+            this._stopEditIdleTimer();
 
             if (this._historyTimer) {
                 clearTimeout(this._historyTimer);
@@ -493,6 +501,7 @@ export class WhiteboardAction extends Component {
     get canEdit() {
         return (
             !!this.state.permissions.can_write
+            && this.state.editing
             && !this.state.accessLost
             && !this.state.turnOther
         );
@@ -528,6 +537,7 @@ export class WhiteboardAction extends Component {
     get canRename() {
         return (
             !!this.state.permissions.can_rename
+            && this.state.editing
             && !this.state.accessLost
         );
     }
@@ -553,6 +563,108 @@ export class WhiteboardAction extends Component {
         }
 
         this._applyEditability();
+    }
+
+    // -------------------------------------------------------------------------
+    // View mode / edit mode ("Edit" and "Done")
+    // -------------------------------------------------------------------------
+
+    /** Enter edit mode. Resolves true when the board can be edited. */
+    async startEditing() {
+        if (
+            !this.canvas
+            || this.state.loading
+            || !this.state.permissions.can_write
+            || this.state.accessLost
+        ) {
+            return false;
+        }
+
+        if (!this.state.editing) {
+            this.state.editing = true;
+            this._applyEditability();
+        }
+
+        this._restartEditIdleTimer();
+        return this.canEdit;
+    }
+
+    /**
+     * Save pending changes and go back to view mode. Resolves true when edit
+     * mode was left; false when the save failed or hit a conflict (the work
+     * and the conflict choices stay on screen, still in edit mode).
+     */
+    async finishEditing() {
+        if (!this.state.editing) {
+            return true;
+        }
+
+        this._stopEditIdleTimer();
+
+        // Let an autosave already in flight finish first.
+        while (this.state.saving) {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+
+        if (
+            this.state.editing
+            && this.state.dirty
+            && !this.state.saveConflict
+            && !this.state.accessLost
+        ) {
+            await this._saveBoard({ manual: true });
+        }
+
+        if (!this.state.editing) {
+            return true;  // a board load already left edit mode
+        }
+
+        if (this.state.dirty || this.state.saveConflict || this.state.saving) {
+            if (!this.state.saveConflict && !this.state.accessLost) {
+                this._restartEditIdleTimer();
+            }
+            return false;
+        }
+
+        this.state.editing = false;
+        this._applyEditability();
+        return true;
+    }
+
+    _stopEditIdleTimer() {
+        if (this._editIdleTimer) {
+            clearTimeout(this._editIdleTimer);
+            this._editIdleTimer = null;
+        }
+    }
+
+    /** (Re)start the inactivity countdown of edit mode. */
+    _restartEditIdleTimer() {
+        this._stopEditIdleTimer();
+
+        if (!this.state.editing) {
+            return;
+        }
+
+        this._editIdleTimer = window.setTimeout(
+            () => void this._onEditIdle(),
+            this._editIdleMs
+        );
+    }
+
+    async _onEditIdle() {
+        this._editIdleTimer = null;
+
+        if (!this.state.editing) {
+            return;
+        }
+
+        if (await this.finishEditing()) {
+            this.notification.add(
+                _t("You were inactive, editing was closed."),
+                { type: "info" }
+            );
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -1249,6 +1361,7 @@ export class WhiteboardAction extends Component {
         const freshBurst = !this.state.dirty;
         this._canvasDirty = true;
         this._canvasChangeVersion += 1;
+        this._restartEditIdleTimer();
         void this._ensureTurn(freshBurst);
 
         this._clearRecoverableAutosaveBlock();
@@ -1299,6 +1412,7 @@ export class WhiteboardAction extends Component {
 
         if (this.state.dirty) {
             this._setSaveStatus("unsaved");
+            this._restartEditIdleTimer();
             void this._ensureTurn();
             this._scheduleAutosave();
         }
@@ -1681,6 +1795,7 @@ export class WhiteboardAction extends Component {
     undo() {
         if (
             !this.canvas
+            || !this.canEdit
             || this._isApplyingHistory
         ) {
             return;
@@ -1746,6 +1861,7 @@ export class WhiteboardAction extends Component {
     redo() {
         if (
             !this.canvas
+            || !this.canEdit
             || this._isApplyingHistory
         ) {
             return;
@@ -2898,7 +3014,7 @@ export class WhiteboardAction extends Component {
     }
 
     deleteSelectedObjects() {
-        if (!this.canvas) {
+        if (!this.canvas || !this.canEdit) {
             return;
         }
 
@@ -3110,6 +3226,11 @@ export class WhiteboardAction extends Component {
             if (!applied) {
                 return false;
             }
+
+            // Every load (open, switch, reload, discard) starts in view mode.
+            this._stopEditIdleTimer();
+            this.state.editing = false;
+            this._applyEditability();
 
             await this._loadBoardsList();
 

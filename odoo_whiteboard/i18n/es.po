@@ -481,9 +481,10 @@ msgstr "Nombre para mostrar"
 
 #. module: odoo_whiteboard
 #. odoo-javascript
+#: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.xml:0
 #: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_templates.js:0
 msgid "Done"
-msgstr "Listo"
+msgstr "Terminar"
 
 #. module: odoo_whiteboard
 #. odoo-python
@@ -1746,3 +1747,15 @@ msgstr "Acercar"
 #: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.xml:0
 msgid "Zoom out"
 msgstr "Alejar"
+
+#. module: odoo_whiteboard
+#. odoo-javascript
+#: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.xml:0
+msgid "Edit"
+msgstr "Editar"
+
+#. module: odoo_whiteboard
+#. odoo-javascript
+#: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.js:0
+msgid "You were inactive, editing was closed."
+msgstr "Estuviste inactivo; se cerró la edición."
