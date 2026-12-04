@@ -205,6 +205,12 @@ export class WhiteboardAction extends Component {
                 return;
             }
 
+            if (ev.type === "keyup") {
+                // Always end the pan modifier, wherever the key is released.
+                this._spaceHeld = false;
+                return;
+            }
+
             if (
                 this._isKeyboardEditingTarget(ev.target)
                 || this._isCanvasTextEditing()
@@ -212,7 +218,7 @@ export class WhiteboardAction extends Component {
                 return;
             }
 
-            this._spaceHeld = ev.type === "keydown";
+            this._spaceHeld = true;
 
             if (this._spaceHeld && this.wrapRef()?.contains(document.activeElement)) {
                 ev.preventDefault();  // do not scroll the page
@@ -1829,6 +1835,10 @@ export class WhiteboardAction extends Component {
             last = { x: ev.clientX, y: ev.clientY, id: ev.pointerId };
             this.state.panning = true;
 
+            // A toolbar button clicked earlier keeps the focus otherwise, and the
+            // browser would "press" it when Space is released.
+            stage.focus({ preventScroll: true });
+
             try {
                 upper.setPointerCapture(ev.pointerId);
             } catch {
@@ -1882,7 +1892,17 @@ export class WhiteboardAction extends Component {
      */
     _boardDataURL(options) {
         const bounds = exportBounds(this.canvas);
-        const saved = [...this.canvas.viewportTransform];
+        const canvas = this.canvas;
+        const saved = [...canvas.viewportTransform];
+        // Fabric changes these while exporting and does not restore them if the
+        // browser refuses the export canvas.
+        const kept = {
+            width: canvas.width,
+            height: canvas.height,
+            contextTop: canvas.contextTop,
+            interactive: canvas.interactive,
+            enableRetinaScaling: canvas.enableRetinaScaling,
+        };
 
         try {
             this.canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
@@ -1896,7 +1916,8 @@ export class WhiteboardAction extends Component {
                 multiplier: exportMultiplier(bounds, options.multiplier || 1),
             });
         } finally {
-            this.canvas.setViewportTransform(saved);
+            Object.assign(canvas, kept);
+            canvas.setViewportTransform(saved);
         }
     }
 
@@ -2337,7 +2358,8 @@ export class WhiteboardAction extends Component {
     _getObjectAnchorPoint(object, otherObject) {
         const center = object.getCenterPoint();
         const otherCenter = otherObject.getCenterPoint();
-        const bounds = object.getBoundingRect();
+        // Board coordinates: the default rect includes the zoom of the view.
+        const bounds = object.getBoundingRect(true, true);
 
         const dx = otherCenter.x - center.x;
         const dy = otherCenter.y - center.y;
