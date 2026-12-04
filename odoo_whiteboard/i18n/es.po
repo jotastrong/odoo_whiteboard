@@ -1617,3 +1617,21 @@ msgstr "Su versión se guardó como \"%s\"."
 #: code:addons/odoo_whiteboard/models/models.py:0
 msgid "missing"
 msgstr "(sin tipo)"
+
+#. module: odoo_whiteboard
+#. odoo-python
+#: code:addons/odoo_whiteboard/models/models.py:0
+msgid " (copy)"
+msgstr " (copia)"
+
+#. module: odoo_whiteboard
+#. odoo-python
+#: code:addons/odoo_whiteboard/models/models.py:0
+msgid " (copy %s)"
+msgstr " (copia %s)"
+
+#. module: odoo_whiteboard
+#. odoo-python
+#: code:addons/odoo_whiteboard/models/models.py:0
+msgid "Could not duplicate the board."
+msgstr "No se pudo duplicar la pizarra."
