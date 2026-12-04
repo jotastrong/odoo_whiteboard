@@ -1830,3 +1830,33 @@ msgstr "%s está editando esta pizarra."
 #: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.js:0
 msgid "%s is editing this board. Your unsaved changes are still on screen."
 msgstr "%s está editando esta pizarra. Sus cambios sin guardar siguen en pantalla."
+
+#. module: odoo_whiteboard
+#. odoo-javascript
+#: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.xml:0
+msgid "Fit to content"
+msgstr "Ajustar al contenido"
+
+#. module: odoo_whiteboard
+#. odoo-javascript
+#: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.xml:0
+msgid "Reset zoom to 100%"
+msgstr "Volver al 100 %"
+
+#. module: odoo_whiteboard
+#. odoo-javascript
+#: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.xml:0
+msgid "Zoom"
+msgstr "Zoom"
+
+#. module: odoo_whiteboard
+#. odoo-javascript
+#: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.xml:0
+msgid "Zoom in"
+msgstr "Acercar"
+
+#. module: odoo_whiteboard
+#. odoo-javascript
+#: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.xml:0
+msgid "Zoom out"
+msgstr "Alejar"

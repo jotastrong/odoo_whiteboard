@@ -48,6 +48,7 @@
             "odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.xml",
             "odoo_whiteboard/static/src/whiteboard_action/whiteboard_objects.js",
             "odoo_whiteboard/static/src/whiteboard_action/whiteboard_templates.js",
+            "odoo_whiteboard/static/src/whiteboard_action/whiteboard_viewport.js",
             "odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.js",
         ],
     },

@@ -29,6 +29,16 @@ import {
     buildWhiteboardTemplate,
 } from "./whiteboard_templates";
 
+import {
+    clampZoom,
+    exportBounds,
+    exportMultiplier,
+    contentBounds,
+    fitTransform,
+    nextZoomStep,
+    previousZoomStep,
+} from "./whiteboard_viewport";
+
 const AUTOSAVE_DEBOUNCE_MS = 1500;
 const AUTOSAVE_RETRY_MS = 10000;
 
@@ -99,6 +109,8 @@ export class WhiteboardAction extends Component {
 
             boardId: this.initialBoardId,
             boardName: _t("My Whiteboard"),
+            zoom: 1,
+            panning: false,
             boardRevision: null,
             dirty: false,
             canUndo: false,
@@ -208,6 +220,34 @@ export class WhiteboardAction extends Component {
             beforeUnload: this._beforeUnload,
             beforeLeave: this._beforeLeave,
         });
+
+        /*
+         * Space held: the next drag pans the view instead of drawing.
+         * Works for every role, viewers included.
+         */
+        this._onPanKey = (ev) => {
+            if (ev.type === "blur") {
+                this._spaceHeld = false;
+                return;
+            }
+
+            if (ev.code !== "Space" && ev.key !== " ") {
+                return;
+            }
+
+            if (
+                this._isKeyboardEditingTarget(ev.target)
+                || this._isCanvasTextEditing()
+            ) {
+                return;
+            }
+
+            this._spaceHeld = ev.type === "keydown";
+
+            if (this._spaceHeld && this.wrapRef()?.contains(document.activeElement)) {
+                ev.preventDefault();  // do not scroll the page
+            }
+        };
 
         this._handleKeyDown = (ev) => {
             if (
@@ -400,6 +440,10 @@ export class WhiteboardAction extends Component {
                         void this._refreshBoardStatus();
                     }
                 }, TURN_POLL_MS);
+
+                window.addEventListener("keydown", this._onPanKey);
+                window.addEventListener("keyup", this._onPanKey);
+                window.addEventListener("blur", this._onPanKey);
             } catch {
                 this.state.fatalError = (
                     _t("The whiteboard could not be initialized. Reload the page and try again.")
@@ -425,6 +469,9 @@ export class WhiteboardAction extends Component {
                 clearInterval(this._turnPollTimer);
                 this._turnPollTimer = null;
             }
+            window.removeEventListener("keydown", this._onPanKey);
+            window.removeEventListener("keyup", this._onPanKey);
+            window.removeEventListener("blur", this._onPanKey);
 
             this._cancelAutosave();
 
@@ -797,6 +844,10 @@ export class WhiteboardAction extends Component {
         }
     }
 
+    get zoomLabel() {
+        return `${Math.round(this.state.zoom * 100)}%`;
+    }
+
     _isKeyboardEditingTarget(target) {
         if (!target) {
             return false;
@@ -913,6 +964,9 @@ export class WhiteboardAction extends Component {
 
         this.canvas.isDrawingMode = true;
         this._applyBrush();
+
+        this.canvas.on("mouse:wheel", (opt) => this._onCanvasWheel(opt.e));
+        this._installPanHandlers();
 
         /*
          * History strategy:
@@ -2001,7 +2055,7 @@ export class WhiteboardAction extends Component {
         }
 
         try {
-            const url = this.canvas.toDataURL({
+            const url = this._boardDataURL({
                 format: "png",
             });
 
@@ -2195,10 +2249,198 @@ export class WhiteboardAction extends Component {
         const x = visibleCenterX - canvasRect.left;
         const y = visibleCenterY - canvasRect.top;
 
-        return {
-            x: Math.max(80, Math.min(canvasWidth - 80, x)),
-            y: Math.max(80, Math.min(canvasHeight - 80, y)),
+        return this._toBoardPoint(
+            Math.max(80, Math.min(canvasWidth - 80, x)),
+            Math.max(80, Math.min(canvasHeight - 80, y))
+        );
+    }
+
+    // -------------------------------------------------------------------------
+    // View: zoom and pan (never saved, never marks the board dirty)
+    // -------------------------------------------------------------------------
+
+    /** Screen point on the canvas -> board coordinates. */
+    _toBoardPoint(x, y) {
+        const fabric = window.fabric;
+        const point = fabric.util.transformPoint(
+            new fabric.Point(x, y),
+            fabric.util.invertTransform(this.canvas.viewportTransform)
+        );
+
+        return { x: point.x, y: point.y };
+    }
+
+    _setViewport(transform) {
+        this.canvas.setViewportTransform(transform);
+        this.state.zoom = this.canvas.getZoom();
+        this.canvas.requestRenderAll();
+    }
+
+    _zoomAt(zoom, x, y) {
+        if (!this.canvas) {
+            return;
+        }
+
+        this.canvas.zoomToPoint(new window.fabric.Point(x, y), clampZoom(zoom));
+        this.state.zoom = this.canvas.getZoom();
+        this.canvas.requestRenderAll();
+    }
+
+    _zoomAtCenter(zoom) {
+        if (this.canvas) {
+            this._zoomAt(zoom, this.canvas.getWidth() / 2, this.canvas.getHeight() / 2);
+        }
+    }
+
+    zoomIn() {
+        this._zoomAtCenter(nextZoomStep(this.state.zoom));
+    }
+
+    zoomOut() {
+        this._zoomAtCenter(previousZoomStep(this.state.zoom));
+    }
+
+    zoomReset() {
+        if (this.canvas) {
+            this._setViewport([1, 0, 0, 1, 0, 0]);
+        }
+    }
+
+    zoomFit() {
+        if (this.canvas) {
+            this._setViewport(fitTransform(
+                contentBounds(this.canvas),
+                this.canvas.getWidth(),
+                this.canvas.getHeight()
+            ));
+        }
+    }
+
+    _onCanvasWheel(ev) {
+        if (!ev || !this.canvas) {
+            return;
+        }
+
+        ev.preventDefault();
+        ev.stopPropagation();
+
+        const unit = ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? this.canvas.getHeight() : 1;
+        const dx = ev.deltaX * unit;
+        const dy = ev.deltaY * unit;
+
+        if (ev.ctrlKey || ev.metaKey) {
+            // Ctrl/Cmd + wheel, or a trackpad pinch: zoom towards the cursor.
+            const point = this.canvas.getPointer(ev, true);
+            this._zoomAt(this.state.zoom * Math.pow(0.999, dy), point.x, point.y);
+            return;
+        }
+
+        const panX = ev.shiftKey && !dx ? dy : dx;
+        const panY = ev.shiftKey && !dx ? 0 : dy;
+        this.canvas.relativePan(new window.fabric.Point(-panX, -panY));
+        this.state.zoom = this.canvas.getZoom();
+        this.canvas.requestRenderAll();
+    }
+
+    /**
+     * Space + drag or middle-button drag pans the view. Listeners run in the
+     * capture phase on the stage so Fabric never sees the gesture (no stroke,
+     * no selection).
+     */
+    _installPanHandlers() {
+        const stage = this.wrapRef();
+        const upper = this.canvas.upperCanvasEl;
+
+        if (!stage || !upper) {
+            return;
+        }
+
+        let last = null;
+
+        const stop = (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            ev.stopImmediatePropagation();
         };
+
+        stage.addEventListener("pointerdown", (ev) => {
+            if (ev.target !== upper || !(this._spaceHeld || ev.button === 1)) {
+                return;
+            }
+
+            stop(ev);
+            last = { x: ev.clientX, y: ev.clientY, id: ev.pointerId };
+            this.state.panning = true;
+
+            try {
+                upper.setPointerCapture(ev.pointerId);
+            } catch {
+                // ignored
+            }
+        }, true);
+
+        stage.addEventListener("pointermove", (ev) => {
+            if (!last || ev.pointerId !== last.id) {
+                return;
+            }
+
+            stop(ev);
+            this.canvas.relativePan(new window.fabric.Point(ev.clientX - last.x, ev.clientY - last.y));
+            this.canvas.requestRenderAll();
+            last = { x: ev.clientX, y: ev.clientY, id: ev.pointerId };
+        }, true);
+
+        const end = (ev) => {
+            if (!last || ev.pointerId !== last.id) {
+                return;
+            }
+
+            stop(ev);
+            last = null;
+            this.state.panning = false;
+
+            try {
+                upper.releasePointerCapture(ev.pointerId);
+            } catch {
+                // ignored
+            }
+        };
+
+        stage.addEventListener("pointerup", end, true);
+        stage.addEventListener("pointercancel", end, true);
+
+        // Fabric also listens to the legacy mouse events; swallow them while panning.
+        for (const type of ["mousedown", "mousemove", "mouseup"]) {
+            stage.addEventListener(type, (ev) => {
+                if (last || (type === "mousedown" && (this._spaceHeld || ev.button === 1))) {
+                    stop(ev);
+                }
+            }, true);
+        }
+    }
+
+    /**
+     * Data URL of the whole board at 100 % whatever the current view: the
+     * canvas area grown to include every object.
+     */
+    _boardDataURL(options) {
+        const bounds = exportBounds(this.canvas);
+        const saved = [...this.canvas.viewportTransform];
+
+        try {
+            this.canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
+
+            return this.canvas.toDataURL({
+                ...options,
+                left: bounds.left,
+                top: bounds.top,
+                width: bounds.width,
+                height: bounds.height,
+                multiplier: exportMultiplier(bounds, options.multiplier || 1),
+            });
+        } finally {
+            this.canvas.setViewportTransform(saved);
+        }
     }
 
     _addShape(shape) {
@@ -3094,6 +3336,8 @@ export class WhiteboardAction extends Component {
             this.state.lock = false;
             this.state.turnOther = false;
             this._turnRenewAfter = 0;
+            // The view belongs to the previous board.
+            this._setViewport([1, 0, 0, 1, 0, 0]);
         }
 
         this.state.boardId = payload.id;
@@ -3183,10 +3427,17 @@ export class WhiteboardAction extends Component {
             this.canvas.backgroundColor = CANVAS_BACKGROUND_COLOR;
             this.canvas.renderAll();
 
-            const thumbnail = this.canvas.toDataURL({
+            // Same pixel budget as a thumbnail of the visible area.
+            const bounds = exportBounds(this.canvas);
+            const fit = Math.min(
+                1,
+                Math.max(this.canvas.getWidth(), this.canvas.getHeight())
+                    / Math.max(bounds.width, bounds.height)
+            );
+            const thumbnail = this._boardDataURL({
                 format: "jpeg",
                 quality: THUMBNAIL_JPEG_QUALITY,
-                multiplier: THUMBNAIL_MULTIPLIER,
+                multiplier: THUMBNAIL_MULTIPLIER * fit,
             });
 
             this._thumbnailFailureNotified = false;
