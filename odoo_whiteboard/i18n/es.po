@@ -481,10 +481,9 @@ msgstr "Nombre para mostrar"
 
 #. module: odoo_whiteboard
 #. odoo-javascript
-#: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.xml:0
 #: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_templates.js:0
 msgid "Done"
-msgstr "Terminar"
+msgstr "Listo"
 
 #. module: odoo_whiteboard
 #. odoo-python
@@ -1753,6 +1752,12 @@ msgstr "Alejar"
 #: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.xml:0
 msgid "Edit"
 msgstr "Editar"
+
+#. module: odoo_whiteboard
+#. odoo-javascript
+#: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.xml:0
+msgid "Finish editing"
+msgstr "Terminar"
 
 #. module: odoo_whiteboard
 #. odoo-javascript

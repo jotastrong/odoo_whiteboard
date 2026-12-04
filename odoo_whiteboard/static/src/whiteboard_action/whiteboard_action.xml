@@ -730,7 +730,7 @@
                                         class="o_wb_button o_wb_button_primary o_wb_edit_finish"
                                         t-on-click="() => this.finishEditing()">
                                     <i class="oi" data-icon="check"/>
-                                    <span>Done</span>
+                                    <span>Finish editing</span>
                                 </button>
                             </div>
 

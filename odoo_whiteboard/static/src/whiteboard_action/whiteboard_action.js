@@ -606,6 +606,10 @@ export class WhiteboardAction extends Component {
             await new Promise((resolve) => setTimeout(resolve, 50));
         }
 
+        // Typing only marks the board dirty when the debounced history entry
+        // is pushed: push it now so the last keystrokes are saved.
+        this._flushDebouncedHistory();
+
         if (
             this.state.editing
             && this.state.dirty
