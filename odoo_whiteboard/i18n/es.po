@@ -340,6 +340,12 @@ msgstr "No se pudo crear la copia."
 #. module: odoo_whiteboard
 #. odoo-javascript
 #: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.js:0
+msgid "Could not start editing. Check your connection and try again."
+msgstr "No se pudo empezar a editar. Revise su conexión e inténtelo de nuevo."
+
+#. module: odoo_whiteboard
+#. odoo-javascript
+#: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.js:0
 msgid "Could not create whiteboard."
 msgstr "No se pudo crear la pizarra."
 
@@ -1692,12 +1698,6 @@ msgstr "Ya no tiene acceso a esta pizarra."
 #: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.js:0
 msgid "%s is editing this board. You can edit when they finish."
 msgstr "%s está editando esta pizarra. Podrá editar cuando termine."
-
-#. module: odoo_whiteboard
-#. odoo-javascript
-#: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.js:0
-msgid "%s is editing this board. Your change was undone."
-msgstr "%s está editando esta pizarra. Se deshizo su cambio."
 
 #. module: odoo_whiteboard
 #. odoo-javascript
