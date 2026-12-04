@@ -33,7 +33,10 @@ under the technical module name `odoo_v16_whiteboard`.
 - Manual save and autosave
 - Optimistic concurrency protection
 - Board thumbnails
-- PNG export
+- Zoom (10 %–400 %, Ctrl/Cmd + wheel or pinch towards the cursor, fit to
+  content) and panning (wheel, Space + drag or middle-button drag); the view
+  is not saved and is available to every role
+- PNG export of the whole board at 100 %, whatever the current zoom
 - Responsive layouts
 - RTL layout support
 - User and company data isolation
@@ -180,6 +183,7 @@ The frontend was browser-tested on Odoo 20 for:
   discard and load the latest version)
 - Failed saves while the server is unreachable, and automatic retry
 - PNG export
+- Zoom, panning, fit to content and PNG export while zoomed
 - Per-user and per-company isolation, including direct RPC calls
 - Browser-console and network error checks
 

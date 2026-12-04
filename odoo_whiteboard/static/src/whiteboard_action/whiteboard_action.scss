@@ -68,9 +68,9 @@
   min-width: 0;
   min-height: 0;
 
-  overflow: auto;
+  /* The view is moved by panning the canvas (wheel, Space + drag), not by scrollbars. */
+  overflow: hidden;
   overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
 
   padding: 0;
 }
@@ -753,9 +753,13 @@
  * ------------------------------------------------------------------------- */
 
 .o_whiteboard_stage {
+  /*
+   * The canvas fills the visible area; a bigger board is reached by panning
+   * (wheel, Space + drag) and zoom, not by a fixed minimum size and scrollbars.
+   */
   width: 100%;
-  min-width: 1100px;
-  min-height: 720px;
+  height: 100%;
+  overflow: hidden;
 
   border: 1px solid var(--wb-blue-border);
   border-radius: var(--wb-radius-lg);
@@ -979,11 +983,6 @@
       - 1px
     );
   }
-
-  .o_whiteboard_stage {
-    min-width: 900px;
-    min-height: 620px;
-  }
 }
 
 /*
@@ -1137,13 +1136,7 @@
     max-width: calc(100% - 16px);
   }
 
-  /*
-   * Preserve a scrollable whiteboard coordinate space.
-   */
   .o_whiteboard_stage {
-    min-width: 760px;
-    min-height: 540px;
-
     border-radius: 14px;
   }
 
@@ -1223,11 +1216,6 @@
   .o_wb_section_title {
     font-size: 11px;
   }
-
-  .o_whiteboard_stage {
-    min-width: 680px;
-    min-height: 500px;
-  }
 }
 
 /*
@@ -1247,10 +1235,6 @@
       3,
       minmax(0, 1fr)
     );
-  }
-
-  .o_whiteboard_stage {
-    min-width: 620px;
   }
 }
 
@@ -1424,4 +1408,60 @@
   right: 50%;
   left: auto;
   transform: translateX(50%);
+}
+
+/* -------------------------------------------------------------------------
+ * Zoom controls (view only: available to every role)
+ * ------------------------------------------------------------------------- */
+
+.o_whiteboard_zoom {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  z-index: 6;
+
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+
+  border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius-lg);
+  background: var(--wb-surface);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+
+.o_wb_zoom_button {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 6px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+
+  &:hover {
+    background: rgba(15, 23, 42, 0.06);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 1px;
+  }
+}
+
+.o_wb_zoom_reset {
+  min-width: 52px;
+}
+
+.o_whiteboard_stage.is-panning,
+.o_whiteboard_stage.is-panning .upper-canvas {
+  cursor: grabbing !important;
 }
