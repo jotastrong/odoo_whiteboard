@@ -58,6 +58,14 @@ fuera.
   Conservar atribuciones.
 - Nada se publica (push, PR, comentarios) sin autorización de JP. El punto de extensión y el modo
   vista son candidatos a ofrecerse a Gadero aparte, como el resto de la migración.
+- **Compatibilidad Community y Enterprise (incluido Odoo.sh)** — pedido de JP para todos los
+  módulos: depender solo de módulos Community (`base`, `web`, `project`); nada que exista solo en
+  Enterprise; sin dependencias de sistema ni librerías Python externas (Odoo.sh las instala solo
+  vía `requirements.txt`); estructura de addons estándar, instalable desde la raíz del repo.
+  El código del cliente web no debe asumir clases o plantillas del tema Enterprise (menú de
+  inicio, barra de control). Pruebas automáticas y de navegador en Community (imagen
+  `odoo:20.0`); en Enterprise no tenemos licencia local, así que se revisa por código y se pide
+  a JP una prueba de humo en una base Enterprise/Odoo.sh si tiene acceso.
 - Producción hoy: Proyectos instalado, 0 proyectos, etapas de proyecto **desactivadas**
   (`project.group_project_stages` sin usuarios).
 
@@ -98,6 +106,12 @@ modo edición y visible, aunque no se dibuje (hoy se pierde a los 30 s sin cambi
 nadie bloquee la pizarra olvidando una pestaña abierta, tras **5 minutos sin cambios** la pestaña
 guarda, sale a modo vista y suelta el turno, con un aviso. *(Decisión mía; ver §7.)*
 
+La renovación sigue mientras se edita aunque la pestaña quede en segundo plano (el límite de
+5 minutos protege igual). Si aun así el turno se pierde (red caída, equipo suspendido) y otro lo
+toma, al volver se usa el camino de conflicto que ya existe: los cambios sin guardar quedan en
+pantalla con las opciones "guardar como mi pizarra", exportar o descartar. No se pierde trabajo
+en silencio.
+
 **Botón "Terminar"** (visible en modo edición): guarda si hay cambios pendientes (mismo camino que
 Ctrl+S), suelta el turno si es compartida y vuelve a modo vista. Si el guardado falla o hay
 conflicto, **no** sale de la edición: se queda mostrando el error y las opciones de conflicto que
@@ -128,6 +142,13 @@ Sin módulos registrados la zona no se renderiza y la pizarra se ve como hoy.
   vencimiento (2 s tras guardar o 30 s sin renovar); eso se mantiene como red de seguridad si la
   pestaña se cierra o se cae la red.
 - `acquire_board_lock` no cambia de contrato; cambia cuándo lo llama el núcleo.
+- `save_my_board` deja de bajar el turno a 2 s tras cada guardado: con el nuevo flujo eso abriría
+  una ventana para que otro entre mientras el primero sigue editando. Tras guardar, el turno queda
+  con el plazo normal (30 s) y solo se suelta con `release_board_lock` o por vencimiento.
+  `LOCK_GRACE_SECONDS` desaparece y se ajustan sus pruebas.
+- El turno sigue siendo **por usuario**, como en la etapa 2: el mismo usuario con dos pestañas
+  puede editar en ambas; la revisión del lienzo evita que una pise a la otra (muestra conflicto).
+  Se documenta con una prueba; no se agrega un token por pestaña.
 - Las pruebas de la etapa 2 (borde verde/ámbar, carrera por el turno, revocación con pestaña
   abierta) se rehacen sobre el nuevo flujo: el turno se pide al apretar "Editar".
 
@@ -188,11 +209,31 @@ registros de Odoo sobre `project.project`, solo proyectos que el usuario puede v
   usuario tiene permiso de crear proyectos;
 - "Quitar vínculo" si ya hay uno.
 
+**Clic en el panel mientras se edita:** primero hace lo mismo que "Terminar" (guardar, soltar
+el turno, volver a modo vista) y recién entonces navega. Si el guardado falla, no navega.
+"Atrás" vuelve a la misma pizarra (la acción ya acepta `board_id`), en modo vista.
+
 Tras vincular o quitar, el panel se refresca con `reload()`. Vincular no cuenta como edición del
 dibujo: no pide el turno ni cambia la revisión del lienzo. Debe funcionar en modo vista.
 
 **Lista de pizarras en el backend:** columna y filtro "Proyecto" en la vista de lista de
 pizarras, y agrupar por proyecto.
+
+### 5.4 Ícono de la app al estilo Odoo 20
+
+Odoo 20 dibuja sus íconos como SVG planos de 50×50, sin fondo, con figuras geométricas en su
+paleta (por ejemplo `#985184`, `#1AD3BB`, `#005E7A`, `#FBB945`, `#FC868B`). Hoy el menú raíz
+"Whiteboard" no tiene `web_icon`, así que el menú de inicio muestra el ícono genérico.
+
+- Nuevo `static/description/icon_odoo20.svg` (pizarra morada sobre atril, trazo coral, plumón
+  turquesa con punta amarilla; dibujo original, solo sigue el estilo) y su PNG
+  `icon_odoo20.png` (256×256) generado del SVG.
+- El menú raíz usa `web_icon="odoo_whiteboard,static/description/icon_odoo20.png"`. Funciona
+  igual en el menú de inicio de Community y de Enterprise.
+- El `icon.png` original de Gadero (el que muestra la lista de Apps) **no se toca**: es su marca.
+  El ícono nuevo se le ofrece aparte. *(Decisión mía; ver §7.)*
+- Los módulos `share` y `project` no tienen menú propio; heredan el ícono en Apps del núcleo
+  (se les agrega el mismo `icon.png` para que no aparezcan sin ícono en la lista de Apps).
 
 ## 6. Pruebas (resumen; el detalle va en el plan)
 
@@ -213,7 +254,10 @@ pizarras, y agrupar por proyecto.
 2. Salida automática del modo edición tras 5 minutos sin cambios, para no bloquear el turno.
 3. El panel va superpuesto al lienzo, no en la barra lateral, porque la barra parte cerrada.
 4. Sin pestaña de pizarras en la ficha del proyecto (no-objetivo).
-5. La especificación queda en esta rama; se quita antes de cualquier PR a Gadero.
+5. El ícono nuevo va solo en el menú de inicio; el `icon.png` de Gadero se mantiene.
+6. Clic en el panel durante la edición = Terminar y luego navegar.
+7. El turno ya no baja a 2 s al guardar; sigue siendo por usuario, no por pestaña.
+8. La especificación queda en esta rama; se quita antes de cualquier PR a Gadero.
 
 ## 8. Lo que queda al constructor
 
