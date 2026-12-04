@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_whiteboard_board_list_project" model="ir.ui.view">
+        <field name="name">whiteboard.board.list.project</field>
+        <field name="model">whiteboard.board</field>
+        <field name="inherit_id" ref="odoo_whiteboard.view_whiteboard_board_list"/>
+        <field name="arch" type="xml">
+            <field name="name" position="after">
+                <field name="project_id" optional="show"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="view_whiteboard_board_search_project" model="ir.ui.view">
+        <field name="name">whiteboard.board.search.project</field>
+        <field name="model">whiteboard.board</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="project_id"/>
+                <filter string="With project" name="with_project"
+                        domain="[('project_id', '!=', False)]"/>
+                <filter string="Without project" name="without_project"
+                        domain="[('project_id', '=', False)]"/>
+                <group>
+                    <filter string="Project" name="group_by_project"
+                            context="{'group_by': 'project_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+</odoo>

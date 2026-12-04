@@ -6,7 +6,7 @@ from odoo.fields import Command
 from odoo.tests.common import TransactionCase, tagged
 from odoo.tools import file_open
 
-from ..models.models import MAX_BOARD_NAME_LENGTH
+from ..models.models import MAX_BOARD_NAME_LENGTH, WhiteboardBoard
 
 
 @tagged("post_install", "-at_install")
@@ -130,7 +130,13 @@ class TestWhiteboardHooks(TransactionCase):
         Board = self.env["whiteboard.board"].with_user(self.user_a)
         board = Board.create_board("Extras")
         payload = Board.get_board_data(board["id"])
-        self.assertEqual(payload["extras"], {})
+        # Installed companion addons may add their own keys to the payload;
+        # the core hook itself contributes nothing.
+        self.assertIsInstance(payload["extras"], dict)
+        self.assertEqual(
+            WhiteboardBoard._board_payload_extras(Board, Board.browse(board["id"])),
+            {},
+        )
 
     def test_release_lock_standalone_is_noop(self):
         Board = self.env["whiteboard.board"].with_user(self.user_a)
