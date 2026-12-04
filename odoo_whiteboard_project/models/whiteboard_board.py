@@ -1,5 +1,5 @@
 from odoo import _, api, fields, models
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, ValidationError
 
 # Fields only the board owner may change (validated in _check_board_write_fields).
 LINK_FIELDS = {"project_id", "task_id"}
@@ -23,8 +23,99 @@ class WhiteboardBoard(models.Model):
         index=True,
         copy=False,
     )
+    # List column: the project name only for users who may read the project
+    # (a plain many2one shows its display name read as superuser).
+    project_label = fields.Char(
+        string="Project Name",
+        compute="_compute_project_label",
+        compute_sudo=False,
+    )
+
+    @api.depends("project_id")
+    @api.depends_context("uid")
+    def _compute_project_label(self):
+        for board in self:
+            project = board.project_id.with_env(self.env(su=False))
+
+            if not project:
+                board.project_label = False
+            elif project.has_access("read"):
+                board.project_label = project.name
+            else:
+                board.project_label = _("Project not accessible")
 
     # -- write guard --------------------------------------------------------
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        if not self.env.su:
+            vals_list = [
+                self._validated_link_vals(vals, self.env["project.project"],
+                                          self.env["project.task"])
+                if LINK_FIELDS.intersection(vals) else vals
+                for vals in vals_list
+            ]
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if self.env.su or not LINK_FIELDS.intersection(vals):
+            return super().write(vals)
+
+        # Owner check first, so others never learn whether a link is valid.
+        self._check_board_write_fields(vals)
+
+        for board in self:
+            board_vals = self._validated_link_vals(
+                vals, board.project_id, board.task_id,
+            )
+            super(WhiteboardBoard, board).write(board_vals)
+
+        return True
+
+    def _link_record(self, model, value):
+        """Record for a many2one write value, in the writer's environment."""
+        records = self.env[model].with_env(self.env(su=False))
+
+        if isinstance(value, models.BaseModel):
+            value = value.id
+
+        return records.browse(value) if value else records
+
+    def _validated_link_vals(self, vals, current_project, current_task):
+        """Apply the set_board_* rules to a plain create/write.
+
+        The writer must be able to read the project and task; a task must
+        belong to the board's project, or be a to-do (no project). Changing
+        the project drops a task of the old project but keeps a to-do.
+        """
+        vals = dict(vals)
+        project = current_project
+
+        if "project_id" in vals:
+            project = self._link_record("project.project", vals["project_id"])
+
+            if project and not (project.exists() and project.has_access("read")):
+                raise AccessError(_("You cannot access this project."))
+
+        if "task_id" in vals:
+            task = self._link_record("project.task", vals["task_id"])
+
+            if task and not (task.exists() and task.has_access("read")):
+                raise AccessError(_("You cannot access this task."))
+        else:
+            task = current_task
+
+        task_project = task.sudo().project_id
+
+        if task and task_project and task_project.id != project.id:
+            if "task_id" in vals:
+                raise ValidationError(_(
+                    "The task must belong to the board's project."
+                ))
+            # Project changed or removed: the old project's task goes too.
+            vals["task_id"] = False
+
+        return vals
 
     def _check_board_write_fields(self, vals):
         super()._check_board_write_fields(vals)
@@ -83,13 +174,8 @@ class WhiteboardBoard(models.Model):
             if not project:
                 return {"ok": False, "error": "project_access"}
 
-        vals = {"project_id": project.id or False}
-
-        # A task of another project goes with the old project; a to-do stays.
-        if board.project_id.id != project.id and board.task_id.sudo().project_id:
-            vals["task_id"] = False
-
-        board.write(vals)
+        # write() drops a task of the old project and keeps a to-do.
+        board.write({"project_id": project.id or False})
         return {"ok": True, "project": self._board_project_info(board)}
 
     @api.model

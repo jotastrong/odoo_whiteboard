@@ -6,7 +6,7 @@
         <field name="inherit_id" ref="odoo_whiteboard.view_whiteboard_board_list"/>
         <field name="arch" type="xml">
             <field name="name" position="after">
-                <field name="project_id" optional="show"/>
+                <field name="project_label" string="Project" optional="show"/>
             </field>
         </field>
     </record>
@@ -22,10 +22,6 @@
                         domain="[('project_id', '!=', False)]"/>
                 <filter string="Without project" name="without_project"
                         domain="[('project_id', '=', False)]"/>
-                <group>
-                    <filter string="Project" name="group_by_project"
-                            context="{'group_by': 'project_id'}"/>
-                </group>
             </search>
         </field>
     </record>

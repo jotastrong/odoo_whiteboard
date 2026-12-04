@@ -1,4 +1,4 @@
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, ValidationError
 from odoo.fields import Command
 from odoo.modules.module import get_manifest
 from odoo.tests.common import TransactionCase, tagged
@@ -319,6 +319,83 @@ class TestBoardProject(TransactionCase):
         self.link_task(self.task)
         self.task.unlink()
         self.assertIs(self.extras()["task"], False)
+
+    # -- plain ORM/RPC writes follow the same rules ---------------------------
+
+    def owner_board(self):
+        return self.board.with_user(self.owner)
+
+    def test_write_unreadable_project_rejected(self):
+        with self.assertRaises(AccessError):
+            self.owner_board().write({"project_id": self.private_project.id})
+        self.assertFalse(self.board.project_id)
+
+    def test_write_unreadable_task_rejected(self):
+        with self.assertRaises(AccessError):
+            self.owner_board().write({"task_id": self.private_task.id})
+        self.assertFalse(self.board.task_id)
+
+    def test_write_task_from_other_project_rejected(self):
+        self.owner_board().write({"project_id": self.project.id})
+        with self.assertRaises(ValidationError):
+            self.owner_board().write({"task_id": self.task_2.id})
+        with self.assertRaises(ValidationError):
+            self.owner_board().write({
+                "project_id": self.project_2.id, "task_id": self.task.id,
+            })
+        self.assertFalse(self.board.task_id)
+
+    def test_write_project_task_without_project_rejected(self):
+        with self.assertRaises(ValidationError):
+            self.owner_board().write({"task_id": self.task.id})
+        self.assertFalse(self.board.task_id)
+
+    def test_create_with_unreadable_project_rejected(self):
+        with self.assertRaises(AccessError):
+            self.env["whiteboard.board"].with_user(self.owner).create({
+                "name": "Pizarra creada", "project_id": self.private_project.id,
+            })
+
+    def test_write_valid_links(self):
+        self.owner_board().write({
+            "project_id": self.project.id, "task_id": self.task.id,
+        })
+        self.assertEqual(self.board.task_id, self.task)
+
+    def test_write_changing_project_clears_task_keeps_todo(self):
+        self.owner_board().write({
+            "project_id": self.project.id, "task_id": self.task.id,
+        })
+        self.owner_board().write({"project_id": self.project_2.id})
+        self.assertFalse(self.board.task_id)
+        self.owner_board().write({"task_id": self.todo.id})
+        self.owner_board().write({"project_id": False})
+        self.assertEqual(self.board.task_id, self.todo)
+
+    # -- list column label ----------------------------------------------------
+
+    def test_project_label(self):
+        self.assertFalse(self.owner_board().project_label)
+        self.link(self.project)
+        self.board.invalidate_recordset()
+        self.assertEqual(self.owner_board().project_label, "Proyecto Demo")
+
+    def test_project_label_without_access(self):
+        if not _share_installed(self.env):
+            self.skipTest("odoo_whiteboard_share not installed")
+        self.add_to_private_team(self.owner)
+        self.assertTrue(self.link(self.private_project)["ok"])
+        self.add_member(self.pedro, "viewer")
+        self.board.invalidate_recordset()
+        self.assertEqual(
+            self.board.with_user(self.pedro).project_label,
+            "Project not accessible",
+        )
+        self.board.invalidate_recordset()
+        self.assertEqual(self.owner_board().project_label, "Proyecto Privado Demo")
+        # Read through the ORM like the list view does.
+        row = self.board.with_user(self.pedro).read(["project_label"])[0]
+        self.assertEqual(row["project_label"], "Project not accessible")
 
     def test_manifest_depends_community_only(self):
         depends = set(get_manifest("odoo_whiteboard_project")["depends"])

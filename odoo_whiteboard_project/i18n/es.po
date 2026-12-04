@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0-20261203\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 23:25+0000\n"
-"PO-Revision-Date: 2026-12-04 23:25+0000\n"
+"POT-Creation-Date: 2026-12-04 23:34+0000\n"
+"PO-Revision-Date: 2026-12-04 23:34+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "Language: es\n"
@@ -40,14 +40,26 @@ msgstr "Solo el dueño de la pizarra puede vincularla a un proyecto o tarea."
 
 #. module: odoo_whiteboard_project
 #: model:ir.model.fields,field_description:odoo_whiteboard_project.field_whiteboard_board__project_id
-#: model_terms:ir.ui.view,arch_db:odoo_whiteboard_project.view_whiteboard_board_search_project
+#: model_terms:ir.ui.view,arch_db:odoo_whiteboard_project.view_whiteboard_board_list_project
 msgid "Project"
 msgstr "Proyecto"
+
+#. module: odoo_whiteboard_project
+#. odoo-python
+#: code:addons/odoo_whiteboard_project/models/whiteboard_board.py:0
+msgid "Project not accessible"
+msgstr "Proyecto sin acceso"
 
 #. module: odoo_whiteboard_project
 #: model:ir.model.fields,field_description:odoo_whiteboard_project.field_whiteboard_board__task_id
 msgid "Task"
 msgstr "Tarea"
+
+#. module: odoo_whiteboard_project
+#. odoo-python
+#: code:addons/odoo_whiteboard_project/models/whiteboard_board.py:0
+msgid "The task must belong to the board's project."
+msgstr "La tarea debe pertenecer al proyecto de la pizarra."
 
 #. module: odoo_whiteboard_project
 #: model:ir.module.module,shortdesc:base.module_odoo_whiteboard_project
@@ -63,3 +75,20 @@ msgstr "Con proyecto"
 #: model_terms:ir.ui.view,arch_db:odoo_whiteboard_project.view_whiteboard_board_search_project
 msgid "Without project"
 msgstr "Sin proyecto"
+
+#. module: odoo_whiteboard_project
+#. odoo-python
+#: code:addons/odoo_whiteboard_project/models/whiteboard_board.py:0
+msgid "You cannot access this project."
+msgstr "No tienes acceso a este proyecto."
+
+#. module: odoo_whiteboard_project
+#. odoo-python
+#: code:addons/odoo_whiteboard_project/models/whiteboard_board.py:0
+msgid "You cannot access this task."
+msgstr "No tienes acceso a esta tarea."
+
+#. module: odoo_whiteboard_project
+#: model:ir.model.fields,field_description:odoo_whiteboard_project.field_whiteboard_board__project_label
+msgid "Project Name"
+msgstr "Nombre del proyecto"

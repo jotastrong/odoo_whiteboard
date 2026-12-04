@@ -19,7 +19,10 @@ on Community, Enterprise and Odoo.sh. It works with or without
 
 - A board has at most one project and at most one task or to-do.
 - Only the board owner links, changes or removes the project and the task.
-  This is checked on the server, not only hidden in the interface.
+  This is checked on the server, not only hidden in the interface, and the
+  same rules apply to a plain create/write through the ORM or RPC: the
+  owner must be able to read the project and the task, and a task must
+  belong to the board's project or be a to-do.
 - A task must belong to the linked project. A to-do needs no project.
 - Changing or removing the project removes a linked project task; a to-do
   stays.
@@ -41,8 +44,19 @@ on Community, Enterprise and Odoo.sh. It works with or without
 
 The board payload carries `extras["project"]` and `extras["task"]`.
 
-In the backend list of boards there is a Project column, filters and a
-"group by Project".
+In the backend list of boards there is a Project column and the filters
+"With project" / "Without project". The column shows the project name only
+to users who can read the project, and "Project not accessible" otherwise.
+There is no "group by Project", because group headers would show the name.
+
+### Note on raw RPC reads
+
+A raw RPC `read` of `project_id` or `task_id` on a board the user can read
+returns the linked record's id and name, even when the user cannot read
+that project or task. This is Odoo's standard many2one behaviour: the
+display name is read as superuser. The interface of this addon never shows
+it to users without access. It uses `project_label` and the payload extras,
+which are read with the viewer's own rights.
 
 ## License
 
