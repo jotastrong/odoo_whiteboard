@@ -32,6 +32,15 @@ import {
 const AUTOSAVE_DEBOUNCE_MS = 1500;
 const AUTOSAVE_RETRY_MS = 10000;
 
+// Used when the server payload has no "permissions" (older server code).
+const OWNER_PERMISSIONS = Object.freeze({
+    is_owner: true,
+    can_write: true,
+    can_rename: true,
+    can_manage: true,
+    uses_lock: false,
+});
+
 const HISTORY_MAX_ENTRIES = 50;
 const HISTORY_MAX_TOTAL_BYTES = 12 * 1024 * 1024;
 
@@ -110,6 +119,9 @@ export class WhiteboardAction extends Component {
 
             templates: WHITEBOARD_TEMPLATES,
 
+            permissions: { ...OWNER_PERMISSIONS },
+            accessLost: false,
+
             boards: [],
             boardsLoading: false,
             boardsHasMore: false,
@@ -145,6 +157,7 @@ export class WhiteboardAction extends Component {
         this._eraserRemovedObjects = new Set();
 
         this._resizeCanvas = this._resizeCanvas.bind(this);
+        this._onWindowFocus = () => void this._refreshBoardStatus();
 
         this._beforeUnload = (ev) => {
             if (!this.state.dirty) {
@@ -196,6 +209,20 @@ export class WhiteboardAction extends Component {
                 ev.ctrlKey
                 || ev.metaKey
             );
+
+            if (!this.canEdit) {
+                if (
+                    primaryModifier
+                    && !ev.altKey
+                    && ["s", "z", "y"].includes(key)
+                ) {
+                    ev.preventDefault();
+                }
+
+                if (key !== "escape") {
+                    return;
+                }
+            }
 
             /*
              * Ctrl/Cmd + S
@@ -342,6 +369,11 @@ export class WhiteboardAction extends Component {
                     "keydown",
                     this._handleKeyDown
                 );
+
+                window.addEventListener(
+                    "focus",
+                    this._onWindowFocus
+                );
             } catch {
                 this.state.fatalError = (
                     _t("The whiteboard could not be initialized. Reload the page and try again.")
@@ -361,6 +393,7 @@ export class WhiteboardAction extends Component {
         onWillUnmount(() => {
             window.removeEventListener("resize", this._resizeCanvas);
             window.removeEventListener("keydown", this._handleKeyDown);
+            window.removeEventListener("focus", this._onWindowFocus);
 
             this._cancelAutosave();
 
@@ -373,6 +406,177 @@ export class WhiteboardAction extends Component {
                 this.canvas.dispose();
             }
         });
+    }
+
+    // -------------------------------------------------------------------------
+    // Permissions (see _board_permissions on the server)
+    // -------------------------------------------------------------------------
+
+    get canEdit() {
+        return (
+            !!this.state.permissions.can_write
+            && !this.state.accessLost
+        );
+    }
+
+    get canRename() {
+        return (
+            !!this.state.permissions.can_rename
+            && !this.state.accessLost
+        );
+    }
+
+    /** A viewer: the "Read only" badge replaces the save status. */
+    get isReadOnlyRole() {
+        return (
+            !this.state.permissions.can_write
+            && !this.state.accessLost
+        );
+    }
+
+    _setPermissions(permissions) {
+        this.state.permissions = {
+            ...OWNER_PERMISSIONS,
+            ...(permissions || {}),
+        };
+        this._applyEditability();
+    }
+
+    /**
+     * Make the canvas match canEdit. Read-only keeps the canvas visible but
+     * stops drawing, selecting, moving and erasing.
+     */
+    _applyEditability() {
+        if (!this.canvas) {
+            return;
+        }
+
+        const editable = this.canEdit;
+
+        if (!editable) {
+            this._cancelAutosave();
+            this.setSelect();
+            this.canvas.discardActiveObject();
+            this.canvas.selection = false;
+            this.canvas.skipTargetFind = true;
+            this.canvas.hoverCursor = "default";
+            this.canvas.requestRenderAll();
+            this._readOnlyApplied = true;
+        } else if (this._readOnlyApplied) {
+            this._readOnlyApplied = false;
+            this.setPen();
+        }
+    }
+
+    /** The board can no longer be read or written by this user. */
+    _setAccessLost() {
+        this.state.accessLost = true;
+        this.state.saveConflict = false;
+        this._autosaveBlockedReason = "access";
+        this._cancelAutosave();
+        this._setSaveStatus("error", _t("No access"));
+        this._applyEditability();
+    }
+
+    /**
+     * Re-read the current user's permissions on the open board (on window
+     * focus), so a revoked or changed role takes effect in open tabs.
+     */
+    async _refreshBoardStatus() {
+        const boardId = this.state.boardId;
+
+        if (
+            !boardId
+            || !this.canvas
+            || this.state.loading
+            || this.state.accessLost
+        ) {
+            return;
+        }
+
+        let status;
+
+        try {
+            status = await this.orm.silent.call(
+                "whiteboard.board",
+                "get_board_status",
+                [boardId]
+            );
+        } catch {
+            return;  // offline or server error: the next save reports it
+        }
+
+        if (boardId !== this.state.boardId) {
+            return;
+        }
+
+        if (status?.access_denied) {
+            this._setAccessLost();
+            return;
+        }
+
+        if (status?.permissions) {
+            this._setPermissions(status.permissions);
+
+            if (!this.canEdit && this.state.dirty) {
+                // Unsaved edits can no longer go to this board.
+                this._setAccessLost();
+            }
+        }
+    }
+
+    /** Copy the open board (as saved on the server) into a new own board. */
+    async duplicateBoard() {
+        if (!this.state.boardId || this.state.saving) {
+            return;
+        }
+
+        if (
+            this.state.dirty
+            && !window.confirm(_t("You have unsaved changes. Duplicate the saved version and discard them?"))
+        ) {
+            return;
+        }
+
+        this.state.loading = true;
+
+        try {
+            const result = await this.orm.call(
+                "whiteboard.board",
+                "duplicate_board",
+                [this.state.boardId]
+            );
+
+            if (result?.error) {
+                if (result.access_denied) {
+                    this._setAccessLost();
+                }
+
+                this.notification.add(result.error, { type: "danger" });
+                return;
+            }
+
+            const applied = await this._applyBoardPayload(result);
+
+            await this._loadBoardsList();
+
+            if (!applied) {
+                this.notification.add(
+                    _t("The board was duplicated, but it could not be opened."),
+                    { type: "warning" }
+                );
+                return;
+            }
+
+            this.notification.add(
+                _t('Board duplicated as "%s".', result.name),
+                { type: "success" }
+            );
+        } catch {
+            this.notification.add(_t("Could not duplicate the board."), { type: "danger" });
+        } finally {
+            this.state.loading = false;
+        }
     }
 
     _isKeyboardEditingTarget(target) {
@@ -739,6 +943,7 @@ export class WhiteboardAction extends Component {
             if (
                 !this.state.saving
                 && this.state.boardId
+                && !this.state.accessLost
             ) {
                 this._setSaveStatus("saved");
             }
@@ -765,6 +970,10 @@ export class WhiteboardAction extends Component {
     }
 
     _markCanvasDirty() {
+        if (!this.canEdit) {
+            return;
+        }
+
         this._canvasDirty = true;
         this._canvasChangeVersion += 1;
 
@@ -834,6 +1043,7 @@ export class WhiteboardAction extends Component {
 
         if (
             !this.state.dirty
+            || !this.canEdit
             || this.state.loading
             || this.state.saving
             || !this.state.boardId
@@ -1400,6 +1610,8 @@ export class WhiteboardAction extends Component {
             this.state.boardRevision = saved.board.revision;
             this.state.boardName = saved.board.name;
             this.state.saveConflict = false;
+            this.state.accessLost = false;
+            this._setPermissions(saved.board.permissions);
             this.state.saving = false;
 
             if (this._canvasChangeVersion === canvasChangeVersion) {
@@ -2381,6 +2593,14 @@ export class WhiteboardAction extends Component {
             }
 
             if (result?.error) {
+                if (
+                    result.access_denied
+                    && boardId
+                    && boardId === this.state.boardId
+                ) {
+                    this._setAccessLost();
+                }
+
                 this.notification.add(
                     result.error,
                     {
@@ -2557,6 +2777,8 @@ export class WhiteboardAction extends Component {
         this._autosaveFailureNotified = false;
         this.state.fatalError = "";
         this.state.saveConflict = false;
+        this.state.accessLost = false;
+        this._setPermissions(payload.permissions);
 
         this._runWithoutHistory(() => {
             this._updateAllConnectors();
@@ -2658,6 +2880,7 @@ export class WhiteboardAction extends Component {
             || !this.state.boardId
             || this.state.saving
             || !this.state.dirty
+            || !this.canEdit
         ) {
             return false;
         }
@@ -2715,6 +2938,12 @@ export class WhiteboardAction extends Component {
                     saveSnapshot.boardRevision,
                 ]
             );
+
+            if (result?.access_denied) {
+                saveFailed = true;
+                this._setAccessLost();
+                return false;
+            }
 
             if (result?.error) {
                 saveFailed = true;
@@ -2866,7 +3095,9 @@ export class WhiteboardAction extends Component {
             } else if (saveFailed) {
                 this._setSaveStatus(
                     "error",
-                    this.state.saveConflict ? _t("Save conflict") : null
+                    this.state.accessLost
+                        ? _t("No access")
+                        : this.state.saveConflict ? _t("Save conflict") : null
                 );
             } else if (this.state.dirty) {
                 this._setSaveStatus("unsaved");
