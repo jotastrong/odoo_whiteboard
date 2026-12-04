@@ -568,7 +568,15 @@ class WhiteboardBoard(models.Model):
                 if board.write_date
                 else False
             ),
+            "extras": self._board_payload_extras(board),
         }
+
+    def _board_payload_extras(self, board):
+        """Extra payload data contributed by companion addons.
+
+        The core has none; addons override this and merge their own keys.
+        """
+        return {}
 
     def _board_list_item(self, board):
         board.ensure_one()
@@ -1420,6 +1428,16 @@ class WhiteboardBoard(models.Model):
             return dict(self._access_denied_error(), ok=False, lock=False)
 
         return {"ok": True, "lock": False}
+
+    @api.model
+    def release_board_lock(self, board_id):
+        """Give up the edit turn. Nothing to release without sharing."""
+        board = self._get_accessible_board(board_id, access_mode="write")
+
+        if not board:
+            return dict(self._access_denied_error(), ok=False)
+
+        return {"ok": True}
 
     @api.model
     def get_board_data(self, board_id):

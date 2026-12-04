@@ -4,6 +4,7 @@ from unittest.mock import patch
 from odoo.exceptions import AccessError
 from odoo.fields import Command
 from odoo.tests.common import TransactionCase, tagged
+from odoo.tools import file_open
 
 from ..models.models import MAX_BOARD_NAME_LENGTH
 
@@ -124,3 +125,27 @@ class TestWhiteboardHooks(TransactionCase):
         self.assertIs(Board.get_board_data(board.id).get("access_denied"), True)
         saved = Board.save_my_board(board.id, self.payload, None, "Flagged board", board.revision)
         self.assertIs(saved.get("access_denied"), True)
+
+    def test_payload_has_empty_extras(self):
+        Board = self.env["whiteboard.board"].with_user(self.user_a)
+        board = Board.create_board("Extras")
+        payload = Board.get_board_data(board["id"])
+        self.assertEqual(payload["extras"], {})
+
+    def test_release_lock_standalone_is_noop(self):
+        Board = self.env["whiteboard.board"].with_user(self.user_a)
+        board = Board.create_board("Release")
+        self.assertEqual(Board.release_board_lock(board["id"]), {"ok": True})
+
+    def test_release_lock_denied_without_write_access(self):
+        board = self._board(self.user_a, "Release denied")
+        Board = self.env["whiteboard.board"].with_user(self.user_b)
+        result = Board.release_board_lock(board.id)
+        self.assertIs(result.get("ok"), False)
+        self.assertIs(result.get("access_denied"), True)
+
+    def test_root_menu_has_odoo20_icon(self):
+        menu = self.env.ref("odoo_whiteboard.menu_whiteboard_root")
+        self.assertEqual(menu.web_icon, "odoo_whiteboard,static/description/icon_odoo20.png")
+        with file_open("odoo_whiteboard/static/description/icon_odoo20.png", "rb") as f:
+            self.assertEqual(f.read(8), b"\x89PNG\r\n\x1a\n")
