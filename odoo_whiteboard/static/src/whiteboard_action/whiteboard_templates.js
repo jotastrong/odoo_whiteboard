@@ -33,7 +33,7 @@ export const WHITEBOARD_TEMPLATES = [
 function getObjectAnchorPoint(object, otherObject) {
     const center = object.getCenterPoint();
     const otherCenter = otherObject.getCenterPoint();
-    const bounds = object.getBoundingRect();
+    const bounds = object.getBoundingRect(true, true);
 
     const dx = otherCenter.x - center.x;
     const dy = otherCenter.y - center.y;
