@@ -8,6 +8,22 @@ The version format follows the Odoo module convention:
 ODOO_MAJOR.MODULE_MAJOR.MODULE_MINOR.PATCH
 ```
 
+## [Unreleased]
+
+### Added
+
+- Zoom and panning: zoom buttons, percentage (click for 100 %) and fit to
+  content; Ctrl/Cmd + wheel or pinch zooms towards the cursor, the wheel
+  pans, Space + drag or middle-button drag pans. New shapes appear in the
+  centre of the visible area. The view is never saved.
+
+### Changed
+
+- The canvas fills the visible area (no fixed minimum size with scrollbars);
+  larger boards are reached by panning and zoom.
+- PNG export and thumbnails cover the whole board at 100 % (the canvas area
+  grown to include every object), independent of the current view.
+
 ## [20.0.1.0.0] - 2026-12-04
 
 ### Changed

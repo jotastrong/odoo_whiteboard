@@ -1617,3 +1617,33 @@ msgstr "Su versión se guardó como \"%s\"."
 #: code:addons/odoo_whiteboard/models/models.py:0
 msgid "missing"
 msgstr "(sin tipo)"
+
+#. module: odoo_whiteboard
+#. odoo-javascript
+#: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.xml:0
+msgid "Fit to content"
+msgstr "Ajustar al contenido"
+
+#. module: odoo_whiteboard
+#. odoo-javascript
+#: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.xml:0
+msgid "Reset zoom to 100%"
+msgstr "Volver al 100 %"
+
+#. module: odoo_whiteboard
+#. odoo-javascript
+#: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.xml:0
+msgid "Zoom"
+msgstr "Zoom"
+
+#. module: odoo_whiteboard
+#. odoo-javascript
+#: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.xml:0
+msgid "Zoom in"
+msgstr "Acercar"
+
+#. module: odoo_whiteboard
+#. odoo-javascript
+#: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.xml:0
+msgid "Zoom out"
+msgstr "Alejar"
