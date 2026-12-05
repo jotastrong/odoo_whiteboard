@@ -39,6 +39,8 @@ ODOO_MAJOR.MODULE_MAJOR.MODULE_MINOR.PATCH
   (it scrolls instead of covering the Edit bar on short screens).
   `_duplicate_board_notices(source_board)` lets an addon add warnings to
   `duplicate_board()` (key `notices`), shown after a duplicate.
+- Optional addon `odoo_whiteboard_project`: link a board to a project and to
+  one task of that project or a to-do.
 - Zoom and panning: zoom buttons, percentage (click for 100 %) and fit to
   content; Ctrl/Cmd + wheel or pinch zooms towards the cursor, the wheel
   pans, Space + drag or middle-button drag pans. New shapes appear in the

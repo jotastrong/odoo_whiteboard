@@ -1,0 +1,161 @@
+.o_wb_project_panel {
+  width: 100%;
+  padding: 10px 12px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  border: 1px solid var(--wb-border, #e2e8f0);
+  border-radius: var(--wb-radius, 12px);
+  background: var(--wb-surface, #ffffff);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+  color: var(--wb-text, #0f172a);
+  font-size: 13px;
+
+  &.is-compact {
+    width: auto;
+    padding: 4px;
+  }
+}
+
+.o_wb_project_block,
+.o_wb_task_section {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.o_wb_task_section {
+  .o_wb_project_block + & {
+    padding-top: 8px;
+    border-top: 1px solid var(--wb-border, #e2e8f0);
+  }
+}
+
+.o_wb_project_header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.o_wb_project_title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  color: var(--wb-muted, #64748b);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.o_wb_project_actions,
+.o_wb_project_links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.o_wb_project_links {
+  justify-content: flex-end;
+}
+
+.o_wb_project_btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+
+  border: 1px solid var(--wb-border, #e2e8f0);
+  border-radius: var(--wb-radius-sm, 8px);
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+
+  &:hover:not(:disabled) {
+    background: rgba(15, 23, 42, 0.06);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 1px;
+  }
+}
+
+.o_wb_project_name {
+  padding: 0;
+  overflow: hidden;
+
+  border: 0;
+  background: transparent;
+  color: var(--wb-blue, #2563eb);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &:hover:not(:disabled) {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 1px;
+  }
+}
+
+.o_wb_project_row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.o_wb_project_key {
+  color: var(--wb-muted, #64748b);
+
+  // The label is translated alone ("Responsible" -> "Responsable").
+  &::after {
+    content: ":";
+  }
+}
+
+.o_wb_project_noaccess,
+.o_wb_project_archived {
+  color: var(--wb-muted, #64748b);
+  font-style: italic;
+}
+
+.o_wb_task_other_project {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+
+  border: 1px solid var(--wb-warning-border, #fde68a);
+  border-radius: var(--wb-radius-sm, 8px);
+  background: var(--wb-warning-bg, #fffbeb);
+  color: var(--wb-warning-text, #92400e);
+  font-size: 12px;
+}
+
+.o_wb_status_dot {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 auto;
+
+  border: 1px solid var(--wb-border-strong, #cbd5e1);
+  border-radius: 50%;
+  background: transparent;
+
+  &.is-on_track { background: #16a34a; border-color: #16a34a; }
+  &.is-at_risk { background: #f59e0b; border-color: #f59e0b; }
+  &.is-off_track { background: #dc2626; border-color: #dc2626; }
+  &.is-on_hold { background: #94a3b8; border-color: #94a3b8; }
+  &.is-done { background: #2563eb; border-color: #2563eb; }
+}

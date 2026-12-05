@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="odoo_whiteboard_project.BoardProjectPanel">
+        <section t-if="this.isVisible"
+                 class="o_wb_project_panel"
+                 t-att-class="{'is-compact': !this.hasProject and !this.task}"
+                 aria-label="Project">
+
+            <!-- Project -->
+            <div t-if="this.hasProject" class="o_wb_project_block">
+                <div class="o_wb_project_header">
+                    <span class="o_wb_project_title">
+                        <i class="oi" data-icon="folder"/>
+                        <span>Project</span>
+                    </span>
+                    <span t-if="this.canManage" class="o_wb_project_actions">
+                        <button type="button"
+                                class="o_wb_project_btn o_wb_project_change"
+                                t-att-disabled="this.state.busy"
+                                t-on-click="() => this.selectProject()">Change</button>
+                        <button type="button"
+                                class="o_wb_project_btn o_wb_project_unlink"
+                                t-att-disabled="this.state.busy"
+                                t-on-click="() => this.unlinkProject()">Unlink</button>
+                    </span>
+                </div>
+
+                <t t-if="this.project.no_access">
+                    <div class="o_wb_project_noaccess">Project not accessible</div>
+                </t>
+                <t t-else="">
+                    <button type="button"
+                            class="o_wb_project_name"
+                            t-att-disabled="this.state.busy"
+                            t-att-title="this.project.name"
+                            t-on-click="() => this.openProject()"
+                            t-out="this.project.name"/>
+                    <div t-if="this.project.archived" class="o_wb_project_archived">Archived project</div>
+                    <t t-else="">
+                        <div t-if="this.project.user_name" class="o_wb_project_row o_wb_project_responsible">
+                            <span class="o_wb_project_key">Responsible</span>
+                            <span t-out="this.project.user_name"/>
+                        </div>
+                        <div t-if="this.project.stage_name" class="o_wb_project_row o_wb_project_stage">
+                            <span class="o_wb_project_key">Stage</span>
+                            <span t-out="this.project.stage_name"/>
+                        </div>
+                        <div class="o_wb_project_row o_wb_project_status">
+                            <span class="o_wb_project_key">Status</span>
+                            <span t-attf-class="o_wb_status_dot #{this.statusClass}" aria-hidden="true"/>
+                            <span t-out="this.project.status_label"/>
+                        </div>
+                    </t>
+                </t>
+            </div>
+
+            <!-- Task or to-do -->
+            <div t-if="this.task" class="o_wb_task_section">
+                <div class="o_wb_project_header">
+                    <span class="o_wb_project_title">
+                        <i class="oi" t-att-data-icon="this.task.is_todo ? 'check_box' : 'task_alt'"/>
+                        <span class="o_wb_task_label"><t t-if="this.task.is_todo">To-do</t><t t-else="">Task</t></span>
+                    </span>
+                    <span t-if="this.canManage" class="o_wb_project_actions">
+                        <button type="button"
+                                class="o_wb_project_btn o_wb_task_unlink"
+                                t-att-disabled="this.state.busy"
+                                t-on-click="() => this.unlinkTask()">Remove task</button>
+                    </span>
+                </div>
+                <t t-if="this.task.no_access">
+                    <div class="o_wb_project_noaccess o_wb_task_noaccess">Task not accessible</div>
+                </t>
+                <t t-else="">
+                    <button type="button"
+                            class="o_wb_project_name o_wb_task_name"
+                            t-att-disabled="this.state.busy"
+                            t-att-title="this.task.name"
+                            t-on-click="() => this.openTask()"
+                            t-out="this.task.name"/>
+                    <div t-if="this.task.other_project" class="o_wb_task_other_project" role="status">
+                        <i class="oi" data-icon="warning"/>
+                        <span>The task is in another project</span>
+                    </div>
+                    <div t-if="this.taskAssignees" class="o_wb_project_row o_wb_task_assignees">
+                        <span class="o_wb_project_key">Assignees</span>
+                        <span t-out="this.taskAssignees"/>
+                    </div>
+                    <div t-if="this.task.stage_name" class="o_wb_project_row o_wb_task_stage">
+                        <span class="o_wb_project_key">Stage</span>
+                        <span t-out="this.task.stage_name"/>
+                    </div>
+                    <div t-if="this.taskDeadline" class="o_wb_project_row o_wb_task_deadline">
+                        <span class="o_wb_project_key">Deadline</span>
+                        <span t-out="this.taskDeadline"/>
+                    </div>
+                </t>
+            </div>
+
+            <!-- Owner: link buttons -->
+            <div t-if="this.canManage and (!this.hasProject or !this.task)" class="o_wb_project_links">
+                <button t-if="!this.hasProject"
+                        type="button"
+                        class="o_wb_project_btn o_wb_project_link"
+                        t-att-disabled="this.state.busy"
+                        t-on-click="() => this.selectProject()">
+                    <i class="oi" data-icon="folder"/>
+                    <span>Link project</span>
+                </button>
+                <t t-if="!this.task">
+                    <button t-if="this.canLinkTask"
+                            type="button"
+                            class="o_wb_project_btn o_wb_task_link"
+                            t-att-disabled="this.state.busy"
+                            t-on-click="() => this.selectTask()">
+                        <i class="oi" data-icon="task_alt"/>
+                        <span>Link task</span>
+                    </button>
+                    <button type="button"
+                            class="o_wb_project_btn o_wb_todo_link"
+                            t-att-disabled="this.state.busy"
+                            t-on-click="() => this.selectTodo()">
+                        <i class="oi" data-icon="check_box"/>
+                        <span>Link to-do</span>
+                    </button>
+                </t>
+            </div>
+        </section>
+    </t>
+</templates>
