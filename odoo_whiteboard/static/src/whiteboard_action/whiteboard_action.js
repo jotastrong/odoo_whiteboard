@@ -193,7 +193,7 @@ export class WhiteboardAction extends Component {
 
         /*
          * Space held: the next drag pans the view instead of drawing.
-         * Works for every role, viewers included.
+         * Works on read-only boards too: it only moves the view.
          */
         this._onPanKey = (ev) => {
             if (ev.type === "blur") {
