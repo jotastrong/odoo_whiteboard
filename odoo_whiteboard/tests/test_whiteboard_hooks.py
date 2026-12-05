@@ -79,6 +79,14 @@ class TestWhiteboardHooks(TransactionCase):
         self.assertEqual(copy.user_id, self.user_a)
         self.assertEqual(result["permissions"]["is_owner"], True)
 
+    def test_duplicate_notices_core_empty(self):
+        board = self._board(self.user_a, "Notices")
+        Board = self.env["whiteboard.board"].with_user(self.user_a)
+        self.assertEqual(WhiteboardBoard._duplicate_board_notices(Board, board), [])
+        result = Board.duplicate_board(board.id)
+        self.assertNotIn("error", result)
+        self.assertEqual(result["notices"], [])
+
     def test_duplicate_twice_gets_unique_name(self):
         board = self._board(self.user_a, "Twice")
         Board = self.env["whiteboard.board"].with_user(self.user_a)

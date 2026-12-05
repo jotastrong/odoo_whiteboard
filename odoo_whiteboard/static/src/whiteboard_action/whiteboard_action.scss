@@ -1500,17 +1500,22 @@
 
   width: 300px;
   max-width: calc(100% - 36px);
-
-  // The zone itself lets the canvas receive pointer events; panels do not.
-  pointer-events: none;
-
-  > * {
-    pointer-events: auto;
-  }
+  // Never over the Edit/Done bar (bottom: 18px + 48px bar + 8px gap) on short
+  // screens: the panels scroll instead (the zone takes pointer events so its
+  // scrollbar can be used).
+  max-height: calc(100% - 16px - 74px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 
   &:empty {
     display: none;
   }
+}
+
+// Below the amber turn banner (top: 12px, about 32px high) while it is shown.
+.o_whiteboard_turn_banner ~ .o_whiteboard_panels {
+  top: 52px;
+  max-height: calc(100% - 52px - 74px);
 }
 
 [dir="rtl"] .o_whiteboard_panels {

@@ -113,6 +113,29 @@ class TestBoardProject(TransactionCase):
 
     # -- project -----------------------------------------------------------
 
+    # -- duplicate ---------------------------------------------------------
+
+    COPY_NOTICE = "The copy does not keep the link to the project or task."
+
+    def test_duplicate_linked_board_has_notice(self):
+        self.link(self.project)
+        result = self.Board().duplicate_board(self.board.id)
+        self.assertNotIn("error", result)
+        self.assertEqual(result["notices"], [self.COPY_NOTICE])
+        copy = self.Board().browse(result["id"])
+        self.assertFalse(copy.project_id)
+        self.assertFalse(copy.task_id)
+
+    def test_duplicate_todo_board_has_notice(self):
+        self.link_task(self.todo)
+        result = self.Board().duplicate_board(self.board.id)
+        self.assertEqual(result["notices"], [self.COPY_NOTICE])
+
+    def test_duplicate_unlinked_board_has_no_notice(self):
+        result = self.Board().duplicate_board(self.board.id)
+        self.assertNotIn("error", result)
+        self.assertEqual(result["notices"], [])
+
     def test_owner_links_project(self):
         result = self.link(self.project)
         self.assertTrue(result["ok"], result)

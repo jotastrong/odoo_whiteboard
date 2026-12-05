@@ -129,6 +129,15 @@ class WhiteboardBoard(models.Model):
                     "Only the board owner can link it to a project or task."
                 ))
 
+    def _duplicate_board_notices(self, source_board):
+        notices = super()._duplicate_board_notices(source_board)
+
+        # The links are not copied (copy=False): say so.
+        if source_board.sudo().project_id or source_board.sudo().task_id:
+            notices.append(_("The copy does not keep the link to the project or task."))
+
+        return notices
+
     # -- RPC ---------------------------------------------------------------
 
     @api.model

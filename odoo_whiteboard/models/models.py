@@ -1500,9 +1500,19 @@ class WhiteboardBoard(models.Model):
                 last_error = _("You already have a board with this name.")
                 continue
 
-            return self._board_payload(copy)
+            return dict(
+                self._board_payload(copy),
+                notices=self._duplicate_board_notices(board),
+            )
 
         return {"error": last_error}
+
+    def _duplicate_board_notices(self, source_board):
+        """
+        Messages shown after a successful duplicate_board, e.g. about data
+        a companion module does not copy. Companion modules extend the list.
+        """
+        return []
 
     @api.model
     def save_my_board(

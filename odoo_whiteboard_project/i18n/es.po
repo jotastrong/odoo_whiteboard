@@ -89,7 +89,7 @@ msgstr "Sin proyecto"
 #: code:addons/odoo_whiteboard_project/models/whiteboard_board.py:0
 #: code:addons/odoo_whiteboard_project/static/src/board_project_panel.js:0
 msgid "You cannot access this project."
-msgstr "No tienes acceso a este proyecto."
+msgstr "No tiene acceso a este proyecto."
 
 #. module: odoo_whiteboard_project
 #. odoo-javascript
@@ -97,7 +97,7 @@ msgstr "No tienes acceso a este proyecto."
 #: code:addons/odoo_whiteboard_project/models/whiteboard_board.py:0
 #: code:addons/odoo_whiteboard_project/static/src/board_project_panel.js:0
 msgid "You cannot access this task."
-msgstr "No tienes acceso a esta tarea."
+msgstr "No tiene acceso a esta tarea."
 
 #. module: odoo_whiteboard_project
 #: model:ir.model.fields,field_description:odoo_whiteboard_project.field_whiteboard_board__project_label
@@ -275,3 +275,9 @@ msgstr "ID"
 #: model:ir.model,name:odoo_whiteboard_project.model_whiteboard_board
 msgid "Whiteboard Board"
 msgstr "Pizarra"
+
+#. module: odoo_whiteboard_project
+#. odoo-python
+#: code:addons/odoo_whiteboard_project/models/whiteboard_board.py:0
+msgid "The copy does not keep the link to the project or task."
+msgstr "La copia no conserva el vínculo con el proyecto ni la tarea."

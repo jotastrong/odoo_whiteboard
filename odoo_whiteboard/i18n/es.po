@@ -1762,5 +1762,11 @@ msgstr "Terminar"
 #. module: odoo_whiteboard
 #. odoo-javascript
 #: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.js:0
+msgid "You were inactive and your changes could not be saved. The edit turn was released; your changes are still on screen."
+msgstr "Estuvo inactivo y no se pudieron guardar sus cambios. Se liberó el turno de edición; sus cambios siguen en pantalla."
+
+#. module: odoo_whiteboard
+#. odoo-javascript
+#: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.js:0
 msgid "You were inactive, editing was closed."
-msgstr "Estuviste inactivo; se cerró la edición."
+msgstr "Estuvo inactivo; se cerró la edición."

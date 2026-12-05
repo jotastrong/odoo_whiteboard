@@ -200,6 +200,9 @@ export class WhiteboardAction extends Component {
         this._turnPollTimer = null;
         this._editIdleMs = EDIT_IDLE_MS;
         this._editIdleTimer = null;
+        // The idle exit could not save: the turn was given back and is not
+        // renewed until the user acts again (the work stays on screen).
+        this._idleExpired = false;
 
         this._beforeUnload = (ev) => {
             if (!this.state.dirty) {
@@ -472,6 +475,7 @@ export class WhiteboardAction extends Component {
                     // tab (the edit idle timeout still ends it).
                     if (
                         this.state.editing
+                        && !this._idleExpired
                         && Date.now() >= this._turnRenewAfter
                     ) {
                         void this._ensureTurn();
@@ -673,6 +677,12 @@ export class WhiteboardAction extends Component {
         this._applyEditability();
     }
 
+    /** Every board opened (load, switch, reload, discard, new, duplicate) starts in view mode. */
+    _openInViewMode() {
+        this._leaveEditMode();
+        this._applyEditability();
+    }
+
     /** Back to view mode without saving (the caller decides about the work). */
     _leaveEditMode() {
         this._stopEditIdleTimer();
@@ -685,6 +695,8 @@ export class WhiteboardAction extends Component {
 
     /** Enter edit mode. Resolves true when the board can be edited. */
     async startEditing() {
+        this._idleExpired = false;
+
         if (
             !this.canvas
             || this.state.loading
@@ -822,9 +834,13 @@ export class WhiteboardAction extends Component {
      * mode was left; false when the save failed or hit a conflict (the work
      * and the conflict choices stay on screen, still in edit mode).
      */
-    async finishEditing() {
+    async finishEditing({ idle = false } = {}) {
         if (!this.state.editing) {
             return true;
+        }
+
+        if (!idle) {
+            this._idleExpired = false;  // "Done", switching boards...: the user acts
         }
 
         this._stopEditIdleTimer();
@@ -852,7 +868,7 @@ export class WhiteboardAction extends Component {
         }
 
         if (this.state.dirty || this.state.saveConflict || this.state.saving) {
-            if (!this.state.saveConflict && !this.state.accessLost) {
+            if (!idle && !this.state.saveConflict && !this.state.accessLost) {
                 this._restartEditIdleTimer();
             }
             return false;
@@ -899,11 +915,43 @@ export class WhiteboardAction extends Component {
             return;
         }
 
-        if (await this.finishEditing()) {
+        if (await this.finishEditing({ idle: true })) {
             this.notification.add(
                 _t("You were inactive, editing was closed."),
                 { type: "info" }
             );
+            return;
+        }
+
+        // The save failed (server error, conflict...). Never hold the turn
+        // forever: give it back and stop renewing it. The work stays on
+        // screen; if someone else takes the turn, the conflict choices
+        // protect it. Any new change or "Done" asks for the turn again.
+        if (
+            !this.state.editing
+            || !this.state.permissions.uses_lock
+            || this.state.accessLost
+            || this._idleExpired
+        ) {
+            return;
+        }
+
+        this._idleExpired = true;
+        this._cancelAutosave();
+
+        if (this.state.lock?.is_mine && this.state.boardId && !this.state.saveConflict) {
+            this.notification.add(
+                _t("You were inactive and your changes could not be saved. The edit turn was released; your changes are still on screen."),
+                { type: "warning" }
+            );
+        }
+
+        if (this.state.boardId && !this.state.turnOther) {
+            const boardId = this.state.boardId;
+            this._releasingTurn = this._releaseTurn(boardId).finally(() => {
+                this._releasingTurn = null;
+            });
+            await this._releasingTurn;
         }
     }
 
@@ -918,6 +966,11 @@ export class WhiteboardAction extends Component {
     _ensureTurn() {
         if (!this.state.permissions.uses_lock || !this.canEdit) {
             return Promise.resolve(this.canEdit);
+        }
+
+        // Given back after a failed idle exit: only a user action takes it again.
+        if (this._idleExpired) {
+            return Promise.resolve(false);
         }
 
         if (Date.now() < this._turnRenewAfter) {
@@ -1149,6 +1202,12 @@ export class WhiteboardAction extends Component {
             return;
         }
 
+        // Save, release the turn and leave edit mode first; stay on the
+        // board when that fails (the error or conflict is on screen).
+        if (this.state.editing && !(await this.finishEditing())) {
+            return;
+        }
+
         if (
             this.state.dirty
             && !window.confirm(_t("You have unsaved changes. Duplicate the saved version and discard them?"))
@@ -1176,7 +1235,16 @@ export class WhiteboardAction extends Component {
 
             const applied = await this._applyBoardPayload(result);
 
+            if (applied) {
+                this._openInViewMode();
+            }
+
             await this._loadBoardsList();
+
+            // e.g. what a companion module did not copy
+            for (const notice of Array.isArray(result.notices) ? result.notices : []) {
+                this.notification.add(notice, { type: "warning" });
+            }
 
             if (!applied) {
                 this.notification.add(
@@ -1597,6 +1665,7 @@ export class WhiteboardAction extends Component {
 
         this._canvasDirty = true;
         this._canvasChangeVersion += 1;
+        this._idleExpired = false;
         this._restartEditIdleTimer();
         void this._ensureTurn();
 
@@ -1648,6 +1717,7 @@ export class WhiteboardAction extends Component {
 
         if (this.state.dirty) {
             this._setSaveStatus("unsaved");
+            this._idleExpired = false;
             this._restartEditIdleTimer();
             void this._ensureTurn();
             this._scheduleAutosave();
@@ -2359,6 +2429,12 @@ export class WhiteboardAction extends Component {
     }
 
     async createBoard() {
+        // Save, release the turn and leave edit mode first; stay on the
+        // board when that fails (the error or conflict is on screen).
+        if (this.state.editing && !(await this.finishEditing())) {
+            return;
+        }
+
         if (this.state.dirty) {
             const confirmed = window.confirm(_t("You have unsaved changes. Create a new board and discard them?"));
             if (!confirmed) return;
@@ -2381,6 +2457,10 @@ export class WhiteboardAction extends Component {
             const applied = await this._applyBoardPayload(
                 result
             );
+
+            if (applied) {
+                this._openInViewMode();
+            }
 
             await this._loadBoardsList();
 
@@ -3475,10 +3555,7 @@ export class WhiteboardAction extends Component {
                 return false;
             }
 
-            // Every load (open, switch, reload, discard) starts in view mode.
-            this._stopEditIdleTimer();
-            this.state.editing = false;
-            this._applyEditability();
+            this._openInViewMode();
 
             await this._loadBoardsList();
 
@@ -3629,6 +3706,7 @@ export class WhiteboardAction extends Component {
         );
 
         this._nameDirty = false;
+        this._idleExpired = false;
         this._autosaveBlockedReason = null;
         this._autosaveFailureNotified = false;
         this.state.fatalError = "";
@@ -3735,6 +3813,7 @@ export class WhiteboardAction extends Component {
 
     async save() {
         this._cancelAutosave();
+        this._idleExpired = false;  // an explicit save asks for the turn again
         await this._saveBoard({ manual: true });
     }
 
