@@ -15,7 +15,7 @@ class TestWhiteboardSpanish(TransactionCase):
 
     def test_spanish_uses_usted(self):
         checked = 0
-        for module in ("odoo_whiteboard", "odoo_whiteboard_share"):
+        for module in ("odoo_whiteboard", "odoo_whiteboard_share", "odoo_whiteboard_project"):
             path = get_module_path(module, display_warning=False)
             if not path:
                 continue

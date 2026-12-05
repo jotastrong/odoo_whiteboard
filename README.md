@@ -89,6 +89,25 @@ Client RPCs: `duplicate_board(board_id)` copies any readable board into a new
 own board; `get_board_status(board_id)` returns the revision, permissions and
 edit turn. Access errors carry `"access_denied": True`.
 
+## Companion addons
+
+| Addon | What it adds |
+|---|---|
+| `odoo_whiteboard_share` | share a board with internal users as editor or viewer, with an edit turn (one editor at a time). See its README |
+| `odoo_whiteboard_project` | link a board to a project of the Project app and to one task of that project or a to-do. See its README |
+
+They are optional and independent: `odoo_whiteboard_project` works with or
+without `odoo_whiteboard_share`.
+
+### Community, Enterprise and Odoo.sh
+
+The modules depend only on Community modules (`odoo_whiteboard`, `project`)
+and use no `web_enterprise` code, no Enterprise theme classes or templates
+and no external dependencies, so they are meant to work on Odoo Community,
+Enterprise and Odoo.sh. **Enterprise and Odoo.sh compatibility was reviewed
+by reading the code only: nothing was run on Enterprise or Odoo.sh.**
+Everything reported below was tested on Odoo 20 Community.
+
 ## Security and data integrity
 
 Whiteboard includes backend validation and access protections for:
@@ -165,6 +184,20 @@ With `odoo_whiteboard_share` installed and both modules tested together
 0 failed, 0 error(s) of 157 tests
 ```
 
+With the three addons installed and tested together
+(`--test-tags=/odoo_whiteboard,/odoo_whiteboard_share,/odoo_whiteboard_project`):
+
+```text
+0 failed, 0 error(s) of 198 tests
+```
+
+`odoo_whiteboard_project` without `odoo_whiteboard_share`
+(`--test-tags=/odoo_whiteboard,/odoo_whiteboard_project`):
+
+```text
+0 failed, 0 error(s) of 140 tests
+```
+
 Run the module tests with:
 
 ```bash
@@ -199,6 +232,9 @@ The frontend was browser-tested on Odoo 20 for:
 - Zoom, panning, fit to content and PNG export while zoomed
 - View mode with Edit / Finish editing, on personal and shared boards,
   including taking and releasing the edit turn
+- Project panel of `odoo_whiteboard_project`: linking and unlinking a project,
+  a task and a to-do, a user without access to the project, opening a project
+  or task and coming back to the same board
 - Per-user and per-company isolation, including direct RPC calls
 - Browser-console and network error checks
 
@@ -234,6 +270,7 @@ change the name scope (for example, shared boards) can redefine
 ```text
 odoo_whiteboard/
 ├── odoo_whiteboard_share/   (optional: shared boards, roles, edit turn)
+├── odoo_whiteboard_project/ (optional: link a board to a project, task or to-do)
 ├── odoo_whiteboard/
 │   ├── models/
 │   ├── security/
