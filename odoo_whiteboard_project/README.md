@@ -59,7 +59,7 @@ registry (top right of the canvas, visible in view and edit mode):
   the linked project, or a new one) and "Link to-do" (own to-dos, or a new
   one). Linking a to-do asks for confirmation first, because a to-do is
   personal and the board may be shared.
-- Opening a project or task from the panel first does the same as "Done"
+- Opening a project or task from the panel first does the same as "Finish editing"
   (save, release the turn); if that fails it stays on the board. "Back"
   returns to the same board in view mode.
 

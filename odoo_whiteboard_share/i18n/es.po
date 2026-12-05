@@ -174,3 +174,14 @@ msgstr "Turno vence el"
 #: code:addons/odoo_whiteboard_share/models/whiteboard_board_member.py:0
 msgid "A membership cannot be moved to another board."
 msgstr "Una membresía no se puede mover a otra pizarra."
+
+#. module: odoo_whiteboard_share
+#: model:ir.module.module,description:base.module_odoo_whiteboard_share
+msgid ""
+"Share a whiteboard with internal users of its company as editor or viewer. "
+"Only the owner manages access, and one person edits a shared board at a "
+"time. See README.md for details."
+msgstr ""
+"Comparte una pizarra con usuarios internos de su empresa como editor o "
+"lector. Solo el propietario administra el acceso y una persona edita a la "
+"vez una pizarra compartida. Ver README.md para más detalles."

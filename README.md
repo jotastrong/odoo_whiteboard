@@ -37,6 +37,9 @@ under the technical module name `odoo_v16_whiteboard`.
   content) and panning (wheel, Space + drag or middle-button drag); the view
   is not saved and is available to every role
 - PNG export of the whole board at 100 %, whatever the current zoom
+- View mode: a board opens read-only; "Edit" starts editing and "Finish
+  editing" saves and returns to view mode (after 5 minutes without activity
+  the board saves and leaves edit mode by itself)
 - Responsive layouts
 - RTL layout support
 - User and company data isolation
@@ -72,9 +75,43 @@ defaults keep every board personal:
 | `_check_board_write_fields(vals)` | no restriction (called by `write()` and `save_my_board()`) |
 | `_board_lock_info(board)` / `acquire_board_lock(board_id)` | no edit turn |
 
+Extension point for panels and extra data:
+
+| Hook | Purpose |
+|---|---|
+| `_board_payload_extras(board)` | returns a dict added to the board payload as `extras` (empty by default) |
+| client registry `odoo_whiteboard.board_panels` | components shown over the canvas, in view and edit mode, receiving the payload `extras` |
+
+`odoo_whiteboard_project` uses both. `release_board_lock(board_id)` releases
+the edit turn when the user finishes editing (a no-op in the standalone
+module).
+
 Client RPCs: `duplicate_board(board_id)` copies any readable board into a new
 own board; `get_board_status(board_id)` returns the revision, permissions and
 edit turn. Access errors carry `"access_denied": True`.
+
+## Companion addons
+
+| Addon | What it adds |
+|---|---|
+| `odoo_whiteboard_share` | share a board with internal users as editor or viewer, with an edit turn (one editor at a time). See its README |
+| `odoo_whiteboard_project` | link a board to a project of the Project app and to one task of that project or a to-do. See its README |
+
+They are optional and independent: `odoo_whiteboard_project` works with or
+without `odoo_whiteboard_share`.
+
+### Community, Enterprise and Odoo.sh
+
+The three modules depend only on Community modules (`odoo_whiteboard`,
+`project`) and use no `web_enterprise` code, no Enterprise theme classes or
+templates and no external dependencies, so they are meant to work on Odoo
+Community, Enterprise and Odoo.sh. **Enterprise and Odoo.sh compatibility was
+reviewed by reading the code only: there was no Enterprise licence in the test
+environment, and nothing was run on Enterprise or Odoo.sh.** Everything
+reported below was tested on Odoo 20 Community. Known difference: the
+Community app menu is text-only, so the Odoo 20 menu icon
+(`icon_odoo20.png`) only shows on Enterprise's home menu, which has not been
+checked either.
 
 ## Security and data integrity
 
@@ -138,19 +175,22 @@ python .\odoo-bin `
 
 ## Testing
 
-Verified result of the Odoo 20 backend regression suite on a fresh database
-(as reported by the Odoo test runner):
+Verified result of the Odoo 20 (Community) backend regression suite on a fresh
+database (as reported by the Odoo test runner), core module alone:
 
 ```text
-0 failed, 0 error(s) of 94 tests
+0 failed, 0 error(s) of 98 tests
 ```
 
-With `odoo_whiteboard_share` installed and both modules tested together
-(`--test-tags=/odoo_whiteboard,/odoo_whiteboard_share`):
+With the three addons installed and tested together
+(`--test-tags=/odoo_whiteboard,/odoo_whiteboard_share,/odoo_whiteboard_project`):
 
 ```text
-0 failed, 0 error(s) of 138 tests
+0 failed, 0 error(s) of 184 tests
 ```
+
+Two real database transactions are also exercised by
+`whiteboard_dev/concurrency_check.py` (simultaneous saves and renames).
 
 Run the module tests with:
 
@@ -184,12 +224,21 @@ The frontend was browser-tested on Odoo 20 for:
 - Failed saves while the server is unreachable, and automatic retry
 - PNG export
 - Zoom, panning, fit to content and PNG export while zoomed
+- View mode with Edit / Finish editing, on personal and shared boards,
+  including taking and releasing the edit turn
+- Project panel of `odoo_whiteboard_project`: linking and unlinking a project,
+  a task and a to-do, a user without access to the project, opening a project
+  or task and coming back to the same board
 - Per-user and per-company isolation, including direct RPC calls
 - Browser-console and network error checks
 
-Other areas listed for previous versions (RTL and responsive layouts, every
-template and connector, failed-load recovery) have not been re-tested on
-Odoo 20 yet.
+Not browser-tested: Odoo Enterprise and Odoo.sh (code review only, see
+above); RTL and responsive layouts, every template and connector, and
+failed-load recovery (listed for previous versions, not re-tested on Odoo 20);
+the 5-minute idle exit with the real 5-minute wait (browser-tested with a
+shortened timer); the to-do panel without
+`project_todo` installed; short viewports, where the project panel may overlap
+the zoom bar.
 
 ## Upgrading from 19.0
 
@@ -219,6 +268,7 @@ change the name scope (for example, shared boards) can redefine
 ```text
 odoo_whiteboard/
 ├── odoo_whiteboard_share/   (optional: shared boards, roles, edit turn)
+├── odoo_whiteboard_project/ (optional: link a board to a project, task or to-do)
 ├── odoo_whiteboard/
 │   ├── models/
 │   ├── security/

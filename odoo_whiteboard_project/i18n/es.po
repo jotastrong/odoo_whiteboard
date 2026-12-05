@@ -260,3 +260,18 @@ msgstr "Por hacer"
 #: code:addons/odoo_whiteboard_project/static/src/board_project_panel.xml:0
 msgid "Unlink"
 msgstr "Quitar vínculo"
+
+#. module: odoo_whiteboard_project
+#: model:ir.model.fields,field_description:odoo_whiteboard_project.field_whiteboard_board__display_name
+msgid "Display Name"
+msgstr "Nombre para mostrar"
+
+#. module: odoo_whiteboard_project
+#: model:ir.model.fields,field_description:odoo_whiteboard_project.field_whiteboard_board__id
+msgid "ID"
+msgstr "ID"
+
+#. module: odoo_whiteboard_project
+#: model:ir.model,name:odoo_whiteboard_project.model_whiteboard_board
+msgid "Whiteboard Board"
+msgstr "Pizarra"
