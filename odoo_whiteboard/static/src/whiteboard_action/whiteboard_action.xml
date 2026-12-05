@@ -609,6 +609,19 @@
                             <span><t t-out="this.turnMessage"/></span>
                         </div>
 
+                        <!-- Panels of companion modules (top right, above the zoom bar) -->
+                        <t t-set="boardPanels" t-value="this.boardPanels"/>
+                        <div t-if="boardPanels.length and !this.state.loading and !this.state.fatalError and this.state.boardId"
+                             class="o_whiteboard_panels">
+                            <t t-foreach="boardPanels" t-as="panel" t-key="panel.key">
+                                <t t-component="panel.Component"
+                                   board="this.panelBoard"
+                                   editing="this.state.editing"
+                                   reload="this.reloadBoardExtras"
+                                   finishEditing="this.finishEditingForPanel"/>
+                            </t>
+                        </div>
+
                         <t t-if="this.state.loading">
                             <div class="o_whiteboard_loading">
                                 <span class="oi oi-spin me-2" data-icon="progress_activity"/>

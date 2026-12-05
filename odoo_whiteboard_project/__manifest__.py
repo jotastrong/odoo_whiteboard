@@ -16,6 +16,13 @@
     "data": [
         "views/whiteboard_board_views.xml",
     ],
+    "assets": {
+        "web.assets_backend": [
+            "odoo_whiteboard_project/static/src/board_project_panel.scss",
+            "odoo_whiteboard_project/static/src/board_project_panel.xml",
+            "odoo_whiteboard_project/static/src/board_project_panel.js",
+        ],
+    },
     "installable": True,
     "application": False,
 }

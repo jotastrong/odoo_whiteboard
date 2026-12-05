@@ -131,6 +131,28 @@ class WhiteboardBoard(models.Model):
 
     # -- RPC ---------------------------------------------------------------
 
+    @api.model
+    def get_board_link_view_ids(self):
+        """Form view ids for the panel's "New" dialogs.
+
+        project_todo is optional: without it the to-do form falls back to
+        the task quick-create form. Only ids are returned (env.ref resolves
+        the external id; the views themselves are not read).
+        """
+        def view_id(xmlid):
+            view = self.env.ref(xmlid, raise_if_not_found=False)
+            return view.id if view else False
+
+        task_form = view_id("project.quick_create_task_form")
+        return {
+            "project_form": view_id("project.project_project_view_form_simplified"),
+            "task_form": task_form,
+            "todo_form": (
+                view_id("project_todo.project_task_view_todo_quick_create_form")
+                or task_form
+            ),
+        }
+
     def _board_for_link(self, board_id):
         """Board the current user manages, or an error dict."""
         board = self._get_accessible_board(board_id, access_mode="read")

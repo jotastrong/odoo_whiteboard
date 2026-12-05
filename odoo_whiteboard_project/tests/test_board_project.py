@@ -400,3 +400,23 @@ class TestBoardProject(TransactionCase):
     def test_manifest_depends_community_only(self):
         depends = set(get_manifest("odoo_whiteboard_project")["depends"])
         self.assertLessEqual(depends, {"odoo_whiteboard", "project"})
+
+    # -- view ids for the panel dialogs ----------------------------------
+
+    def test_link_view_ids(self):
+        ids = self.Board(self.pedro).get_board_link_view_ids()
+        self.assertEqual(
+            ids["project_form"],
+            self.env.ref("project.project_project_view_form_simplified").id,
+        )
+        self.assertEqual(
+            ids["task_form"], self.env.ref("project.quick_create_task_form").id,
+        )
+        todo_view = self.env.ref(
+            "project_todo.project_task_view_todo_quick_create_form",
+            raise_if_not_found=False,
+        )
+        # project_todo is optional: its quick-create form, else the task one.
+        self.assertEqual(
+            ids["todo_form"], todo_view.id if todo_view else ids["task_form"],
+        )

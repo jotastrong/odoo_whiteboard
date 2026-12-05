@@ -41,8 +41,27 @@ on Community, Enterprise and Odoo.sh. It works with or without
 |---|---|
 | `set_board_project(board_id, project_id or False)` | `{"ok": True, "project": ...}` or `{"ok": False, "error": "forbidden" \| "project_access"}` |
 | `set_board_task(board_id, task_id or False)` | `{"ok": True, "task": ...}` or `{"ok": False, "error": "forbidden" \| "task_access" \| "task_project"}` |
+| `get_board_link_view_ids()` | `{"project_form", "task_form", "todo_form"}`: view ids for the panel's "New" dialogs; `todo_form` falls back to `task_form` when `project_todo` is not installed |
 
 The board payload carries `extras["project"]` and `extras["task"]`.
+
+## Panel
+
+The addon registers a panel in the core's `odoo_whiteboard.board_panels`
+registry (top right of the canvas, visible in view and edit mode):
+
+- Project name (opens its tasks), responsible, stage (only with project
+  stages enabled) and status. "Project not accessible" when the viewer
+  cannot read it; "Archived project" when archived.
+- The linked task or to-do: name (opens its form), assignees, stage and
+  deadline; a warning when the task was moved to another project.
+- The owner gets "Link project" / "Change" / "Unlink", "Link task" (tasks of
+  the linked project, or a new one) and "Link to-do" (own to-dos, or a new
+  one). Linking a to-do asks for confirmation first, because a to-do is
+  personal and the board may be shared.
+- Opening a project or task from the panel first does the same as "Done"
+  (save, release the turn); if that fails it stays on the board. "Back"
+  returns to the same board in view mode.
 
 In the backend list of boards there is a Project column and the filters
 "With project" / "Without project". The column shows the project name only

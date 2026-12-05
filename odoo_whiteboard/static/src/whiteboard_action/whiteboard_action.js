@@ -75,6 +75,9 @@ const LARGE_BOARD_JSON_BYTES = 384 * 1024;
 
 const CANVAS_BACKGROUND_COLOR = "#ffffff";
 
+// Companion modules add panels over the canvas: entries {Component, sequence}.
+const boardPanelsRegistry = registry.category("odoo_whiteboard.board_panels");
+
 // Must match MAX_BOARD_NAME_LENGTH on the server.
 const BOARD_NAME_MAX_LENGTH = 120;
 
@@ -88,7 +91,12 @@ export class WhiteboardAction extends Component {
         this.canvasRef = signal.ref();
         this.wrapRef = signal.ref();
 
-        const rawBoardId = this.props.action?.params?.board_id;
+        // Back from a panel link: the board shown when leaving (global state)
+        // wins over the board the action was opened with.
+        const rawBoardId = (
+            this.props.globalState?.whiteboard_board_id
+            || this.props.action?.params?.board_id
+        );
         const parsedBoardId = rawBoardId ? parseInt(rawBoardId, 10) : null;
 
         this.initialBoardId = Number.isFinite(parsedBoardId) ? parsedBoardId : null;
@@ -142,6 +150,8 @@ export class WhiteboardAction extends Component {
 
             permissions: { ...OWNER_PERMISSIONS },
             accessLost: false,
+            // Companion-module data for the open board (payload.extras).
+            boardExtras: {},
 
             // Edit turn: lock is false or {user_name, is_mine, expires_in}.
             lock: false,
@@ -222,7 +232,15 @@ export class WhiteboardAction extends Component {
         useSetupAction({
             beforeUnload: this._beforeUnload,
             beforeLeave: this._beforeLeave,
+            getGlobalState: () => (
+                this.state.boardId
+                    ? { whiteboard_board_id: this.state.boardId }
+                    : {}
+            ),
         });
+
+        this.reloadBoardExtras = this.reloadBoardExtras.bind(this);
+        this.finishEditingForPanel = () => this.finishEditing();
 
         /*
          * Space held: the next drag pans the view instead of drawing.
@@ -520,6 +538,64 @@ export class WhiteboardAction extends Component {
                 this.canvas.dispose();
             }
         });
+    }
+
+    /* ---------------------------------------------------------------------
+     * Board panels (registry "odoo_whiteboard.board_panels")
+     * ------------------------------------------------------------------- */
+
+    get boardPanels() {
+        return boardPanelsRegistry
+            .getEntries()
+            .map(([key, entry]) => ({ key, ...entry }))
+            .filter((entry) => entry.Component)
+            .sort((a, b) => (a.sequence ?? 100) - (b.sequence ?? 100));
+    }
+
+    get panelBoard() {
+        return {
+            id: this.state.boardId,
+            name: this.state.boardName,
+            revision: this.state.boardRevision,
+            permissions: this.state.permissions,
+            extras: this.state.boardExtras,
+        };
+    }
+
+    _normalizeExtras(extras) {
+        return extras && typeof extras === "object" && !Array.isArray(extras)
+            ? extras
+            : {};
+    }
+
+    /**
+     * Re-read the open board's extras only (e.g. after a panel linked a
+     * record). The drawing, its revision and the edit mode are left alone,
+     * so unsaved work is never touched.
+     */
+    async reloadBoardExtras() {
+        const boardId = this.state.boardId;
+
+        if (!boardId) {
+            return false;
+        }
+
+        try {
+            const result = await this.orm.call(
+                "whiteboard.board",
+                "get_board_data",
+                [boardId]
+            );
+
+            if (result?.error || this.state.boardId !== boardId) {
+                return false;
+            }
+
+            this.state.boardExtras = this._normalizeExtras(result.extras);
+            return true;
+        } catch {
+            return false;
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -3559,6 +3635,7 @@ export class WhiteboardAction extends Component {
         this.state.saveConflict = false;
         this.state.accessLost = false;
         this._setPermissions(payload.permissions);
+        this.state.boardExtras = this._normalizeExtras(payload.extras);
 
         this._runWithoutHistory(() => {
             this._updateAllConnectors();
