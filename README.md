@@ -35,7 +35,7 @@ under the technical module name `odoo_v16_whiteboard`.
 - Board thumbnails
 - Zoom (10 %–400 %, Ctrl/Cmd + wheel or pinch towards the cursor, fit to
   content) and panning (wheel, Space + drag or middle-button drag); the view
-  is not saved and is available to every role
+  is not saved
 - PNG export of the whole board at 100 %, whatever the current zoom
 - Responsive layouts
 - RTL layout support
