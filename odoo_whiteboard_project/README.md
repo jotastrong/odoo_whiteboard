@@ -34,6 +34,8 @@ on Community, Enterprise and Odoo.sh. It works with or without
 - Deleting the project or task removes the link. An archived project is shown
   as archived.
 - The project stage is shown only to users with project stages enabled.
+- "Duplicate as my board" does not copy the link; when the source board had
+  one, a warning says so.
 
 ## Server API
 

@@ -26,10 +26,16 @@ ODOO_MAJOR.MODULE_MAJOR.MODULE_MINOR.PATCH
 - View mode: a board opens read-only. "Edit" switches to editing (and takes
   the edit turn on shared boards); "Finish editing" (Spanish: "Terminar")
   saves, releases the turn and returns to view mode. After 5 minutes without activity in edit mode the board saves and
-  returns to view mode by itself. Zoom and panning work in both modes.
+  returns to view mode by itself; when that save fails, the edit turn is
+  released (never held forever) and the work stays on screen. "New board"
+  and "Duplicate as my board" finish editing first and open the new board
+  in view mode. Zoom and panning work in both modes.
 - Extension point for companion addons: `_board_payload_extras(board)` adds
   data to the board payload (`extras`), and the client registry
-  `odoo_whiteboard.board_panels` lets an addon show a panel over the canvas.
+  `odoo_whiteboard.board_panels` lets an addon show a panel over the canvas
+  (it scrolls instead of covering the Edit bar on short screens).
+  `_duplicate_board_notices(source_board)` lets an addon add warnings to
+  `duplicate_board()` (key `notices`), shown after a duplicate.
 - Zoom and panning: zoom buttons, percentage (click for 100 %) and fit to
   content; Ctrl/Cmd + wheel or pinch zooms towards the cursor, the wheel
   pans, Space + drag or middle-button drag pans. New shapes appear in the
