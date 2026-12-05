@@ -186,7 +186,7 @@ With the three addons installed and tested together
 (`--test-tags=/odoo_whiteboard,/odoo_whiteboard_share,/odoo_whiteboard_project`):
 
 ```text
-0 failed, 0 error(s) of 184 tests
+0 failed, 0 error(s) of 196 tests
 ```
 
 Two real database transactions are also exercised by

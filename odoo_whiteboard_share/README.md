@@ -53,6 +53,12 @@ Only one person edits a shared board at a time. Boards open in view mode:
 - If two people click Edit at the same moment, the first one wins. The other
   person gets a warning and stays in view mode.
 - Personal (unshared) boards never use turns.
+- The turn applies to every write path. Changing the drawing (`data_json` or
+  `thumbnail`) of a shared board through the ORM or RPC also requires the
+  caller to hold a live turn (`acquire_board_lock` first), and still requires
+  the expected revision (`whiteboard_expected_revision` in the context), like
+  any content write in the core module. Renaming or archiving is not drawing
+  content and needs no turn; only the owner can do it.
 
 ## Limits
 
