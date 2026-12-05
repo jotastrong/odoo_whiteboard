@@ -14,7 +14,6 @@ CONTENT_FIELDS = {"data_json", "thumbnail"}
 # Edit turn on shared boards.
 LOCK_FIELDS = {"lock_user_id", "lock_expires_at"}
 LOCK_TTL_SECONDS = 30       # an idle holder loses the turn after this
-LOCK_GRACE_SECONDS = 2      # kept after a save, to continue or hand over
 
 
 class WhiteboardBoard(models.Model):
@@ -156,6 +155,26 @@ class WhiteboardBoard(models.Model):
         return {"ok": False, "lock": self._board_lock_info(board)}
 
     @api.model
+    def release_board_lock(self, board_id):
+        board = self._get_accessible_board(board_id, access_mode="write")
+
+        if not board:
+            return dict(self._access_denied_error(), ok=False)
+
+        if not self._is_shared(board):
+            return super().release_board_lock(board_id)
+
+        holder_id, _expires_at = self._lock_row(board)
+
+        if holder_id == self.env.uid:
+            board.sudo().with_context(whiteboard_lock_internal=True).write({
+                "lock_user_id": False,
+                "lock_expires_at": False,
+            })
+
+        return {"ok": True, "lock": self._board_lock_info(board)}
+
+    @api.model
     def save_my_board(self, board_id, data_json, thumbnail_data_url=None,
                       name=None, expected_revision=None):
         board = self._get_accessible_board(board_id, access_mode="write")
@@ -183,8 +202,8 @@ class WhiteboardBoard(models.Model):
         )
 
         if result.get("ok"):
-            # Keep the turn briefly so the same user can go on drawing.
-            self._set_turn(board, self.env.uid, LOCK_GRACE_SECONDS)
+            # The turn is kept for a full TTL; "Finish editing" releases it explicitly.
+            self._set_turn(board, self.env.uid, LOCK_TTL_SECONDS)
 
         return result
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- The edit turn is taken when the user clicks "Edit" and released when they
+  click "Finish editing" (new `release_board_lock()`), instead of being held
+  2 seconds after each save. The 2 s grace period is removed. The 30 s expiry
+  (renewed while editing) stays, so a closed tab frees the board.
+- Boards open in view mode, so just opening a board never takes the turn.
+- Package icon (`static/description/icon.png`, the core module's icon).
+
 ## [20.0.1.0.0] - 2026-12-04
 
 ### Added

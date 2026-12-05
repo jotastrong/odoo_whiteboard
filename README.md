@@ -36,6 +36,9 @@ under the technical module name `odoo_v16_whiteboard`.
 - Zoom (10 %–400 %, Ctrl/Cmd + wheel or pinch towards the cursor, fit to
   content) and panning (wheel, Space + drag or middle-button drag); the view
   is not saved
+- View mode: a board opens read-only; "Edit" starts editing and "Finish
+  editing" saves and returns to view mode (after 5 minutes without activity
+  the board saves and leaves edit mode by itself)
 - PNG export of the whole board at 100 %, whatever the current zoom
 - Responsive layouts
 - RTL layout support
@@ -70,7 +73,17 @@ defaults keep every board personal:
 | `_board_access_domain(access_mode)` | the user's own boards |
 | `_board_permissions(board)` → `is_owner`, `can_write`, `can_rename`, `can_manage`, `uses_lock` | owner: all true, `uses_lock` false |
 | `_check_board_write_fields(vals)` | no restriction (called by `write()` and `save_my_board()`) |
-| `_board_lock_info(board)` / `acquire_board_lock(board_id)` | no edit turn |
+| `_board_lock_info(board)` / `acquire_board_lock(board_id)` / `release_board_lock(board_id)` | no edit turn |
+
+Extension point for panels and extra data:
+
+| Hook | Purpose |
+|---|---|
+| `_board_payload_extras(board)` | returns a dict added to the board payload as `extras` (empty by default) |
+| client registry `odoo_whiteboard.board_panels` | components shown over the canvas, in view and edit mode, receiving the payload `extras` |
+| `_duplicate_board_notices(source_board)` | warnings returned by `duplicate_board()` as `notices` and shown after a duplicate (none by default) |
+
+`release_board_lock(board_id)` is called when the user finishes editing.
 
 Client RPCs: `duplicate_board(board_id)` copies any readable board into a new
 own board; `get_board_status(board_id)` returns the revision, permissions and
@@ -142,14 +155,14 @@ Verified result of the Odoo 20 backend regression suite on a fresh database
 (as reported by the Odoo test runner):
 
 ```text
-0 failed, 0 error(s) of 94 tests
+0 failed, 0 error(s) of 99 tests
 ```
 
 With `odoo_whiteboard_share` installed and both modules tested together
 (`--test-tags=/odoo_whiteboard,/odoo_whiteboard_share`):
 
 ```text
-0 failed, 0 error(s) of 148 tests
+0 failed, 0 error(s) of 157 tests
 ```
 
 Run the module tests with:
@@ -184,6 +197,8 @@ The frontend was browser-tested on Odoo 20 for:
 - Failed saves while the server is unreachable, and automatic retry
 - PNG export
 - Zoom, panning, fit to content and PNG export while zoomed
+- View mode with Edit / Finish editing, on personal and shared boards,
+  including taking and releasing the edit turn
 - Per-user and per-company isolation, including direct RPC calls
 - Browser-console and network error checks
 

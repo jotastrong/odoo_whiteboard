@@ -5,7 +5,7 @@ from odoo.exceptions import AccessError
 from odoo.fields import Command
 from odoo.tests.common import TransactionCase, tagged
 
-from ..models.models import MAX_BOARD_NAME_LENGTH
+from ..models.models import MAX_BOARD_NAME_LENGTH, WhiteboardBoard
 
 
 @tagged("post_install", "-at_install")
@@ -78,6 +78,14 @@ class TestWhiteboardHooks(TransactionCase):
         self.assertEqual(copy.user_id, self.user_a)
         self.assertEqual(result["permissions"]["is_owner"], True)
 
+    def test_duplicate_notices_core_empty(self):
+        board = self._board(self.user_a, "Notices")
+        Board = self.env["whiteboard.board"].with_user(self.user_a)
+        self.assertEqual(WhiteboardBoard._duplicate_board_notices(Board, board), [])
+        result = Board.duplicate_board(board.id)
+        self.assertNotIn("error", result)
+        self.assertEqual(result["notices"], [])
+
     def test_duplicate_twice_gets_unique_name(self):
         board = self._board(self.user_a, "Twice")
         Board = self.env["whiteboard.board"].with_user(self.user_a)
@@ -124,3 +132,28 @@ class TestWhiteboardHooks(TransactionCase):
         self.assertIs(Board.get_board_data(board.id).get("access_denied"), True)
         saved = Board.save_my_board(board.id, self.payload, None, "Flagged board", board.revision)
         self.assertIs(saved.get("access_denied"), True)
+
+    def test_payload_has_empty_extras(self):
+        Board = self.env["whiteboard.board"].with_user(self.user_a)
+        board = Board.create_board("Extras")
+        payload = Board.get_board_data(board["id"])
+        # Installed companion addons may add their own keys to the payload;
+        # the core hook itself contributes nothing.
+        self.assertIsInstance(payload["extras"], dict)
+        self.assertEqual(
+            WhiteboardBoard._board_payload_extras(Board, Board.browse(board["id"])),
+            {},
+        )
+
+    def test_release_lock_standalone_is_noop(self):
+        Board = self.env["whiteboard.board"].with_user(self.user_a)
+        board = Board.create_board("Release")
+        self.assertEqual(Board.release_board_lock(board["id"]), {"ok": True})
+
+    def test_release_lock_denied_without_write_access(self):
+        board = self._board(self.user_a, "Release denied")
+        Board = self.env["whiteboard.board"].with_user(self.user_b)
+        result = Board.release_board_lock(board.id)
+        self.assertIs(result.get("ok"), False)
+        self.assertIs(result.get("access_denied"), True)
+

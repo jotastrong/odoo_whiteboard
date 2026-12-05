@@ -84,14 +84,33 @@ class TestShareLock(ShareCase):
         self.assertIs(self._save(self.editor).get("locked"), True)
         self.assertEqual(self.board.revision, before)
 
-    def test_save_releases_after_grace(self):
+    def test_save_keeps_turn_for_ttl(self):
         self._acquire(self.editor)
-        result = self._save(self.editor)
-        self.assertTrue(result.get("ok"), result)
+        self.assertTrue(self._save(self.editor).get("ok"))
+        self.board.invalidate_recordset()
         remaining = (self.board.lock_expires_at - fields.Datetime.now()).total_seconds()
-        self.assertGreater(remaining, 0)
-        self.assertLessEqual(remaining, 2)
+        self.assertGreater(remaining, 25)
         self.assertEqual(self.board.lock_user_id, self.editor)
+
+    def test_release_frees_own_turn(self):
+        self._acquire(self.editor)
+        self.assertTrue(self.Board(self.editor).release_board_lock(self.board.id)["ok"])
+        self.board.invalidate_recordset()
+        self.assertFalse(self.board.lock_user_id)
+        self.assertTrue(self._acquire(self.owner)["ok"])
+
+    def test_release_does_not_free_others_turn(self):
+        self._acquire(self.editor)
+        self.Board(self.owner).release_board_lock(self.board.id)
+        self.board.invalidate_recordset()
+        self.assertEqual(self.board.lock_user_id, self.editor)
+
+    def test_release_without_access(self):
+        self.assertFalse(self.Board(self.stranger).release_board_lock(self.board.id)["ok"])
+
+    def test_same_user_two_tabs_share_turn(self):
+        self.assertTrue(self._acquire(self.editor)["ok"])
+        self.assertTrue(self._acquire(self.editor)["ok"])  # per-user turn, documented
 
     def test_expired_turn_can_be_taken(self):
         self._acquire(self.editor)

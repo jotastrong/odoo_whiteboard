@@ -39,26 +39,28 @@ board under **Whiteboard → Shared with me**.
 
 ## Taking turns
 
-Only one person edits a shared board at a time:
+Only one person edits a shared board at a time. Boards open in view mode:
 
-- The first change takes the **edit turn**. That user sees a green border.
-  Everyone else sees an amber border and "X is editing this board", and their
-  tools are disabled.
-- After each save the turn is kept for **2 seconds**, so the same person can go
-  on drawing. Then it is free and the others load the latest version.
+- **Edit** takes the **edit turn**. That user sees a green border. Everyone
+  else sees an amber border and "X is editing this board", and cannot start
+  editing.
+- **Finish editing** (Spanish: "Terminar") saves and releases the turn at
+  once, so the next person can edit and everyone else loads the latest
+  version.
 - A turn with no activity expires after **30 seconds**, for example when a
-  browser tab is closed.
+  browser tab is closed. After **5 minutes** without activity in edit mode the
+  board saves and leaves edit mode by itself.
 - Open shared boards check the turn every **3 seconds** while visible.
-- If two people start at the same moment, the first one wins. The other
-  person's change is undone and they get a warning.
+- If two people click Edit at the same moment, the first one wins. The other
+  person gets a warning and stays in view mode.
 - Personal (unshared) boards never use turns.
 - The turn applies to every write path. Changing the drawing (`data_json` or
   `thumbnail`) of a shared board through the ORM or RPC also requires the
   caller to hold a live turn (`acquire_board_lock` first), and still requires
   the expected revision (`whiteboard_expected_revision` in the context), like
   any content write in the core module. Unlike an editor save, such a write
-  does not shorten the turn to the 2-second grace. Renaming or archiving is
-  not drawing content and needs no turn; only the owner can do it.
+  does not renew the turn. Renaming or archiving is not drawing content and
+  needs no turn; only the owner can do it.
 
 ## Limits
 
@@ -77,10 +79,11 @@ Only one person edits a shared board at a time:
   --stop-after-init --log-level=test
 ```
 
-Verified on Odoo 20 on a fresh database: `0 failed, 0 error(s) of 148 tests`
-(both modules). The client was browser-tested for viewer read-only (no save
-request is sent), editor rename lock, duplicating, revocation with an open tab,
-the green and amber turn borders, and two users starting at the same time.
+Verified on Odoo 20 on a fresh database: see the root `README.md` for the
+current test count (core and share together). The client was browser-tested
+for viewer read-only (no save request is sent), editor rename lock,
+duplicating, revocation with an open tab, Edit / Finish editing and the green
+and amber turn borders, and two users clicking Edit at the same time.
 
 ## License and author
 
