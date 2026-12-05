@@ -5,3 +5,4 @@ from . import test_whiteboard_defaults
 from . import test_whiteboard_multicompany
 from . import test_corrective
 from . import test_whiteboard_hooks
+from . import test_whiteboard_i18n

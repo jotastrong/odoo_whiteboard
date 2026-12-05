@@ -340,6 +340,12 @@ msgstr "No se pudo crear la copia."
 #. module: odoo_whiteboard
 #. odoo-javascript
 #: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.js:0
+msgid "Could not start editing. Check your connection and try again."
+msgstr "No se pudo empezar a editar. Revise su conexión e inténtelo de nuevo."
+
+#. module: odoo_whiteboard
+#. odoo-javascript
+#: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.js:0
 msgid "Could not create whiteboard."
 msgstr "No se pudo crear la pizarra."
 
@@ -1810,12 +1816,6 @@ msgstr "%s está editando esta pizarra. Podrá editar cuando termine."
 #. module: odoo_whiteboard
 #. odoo-javascript
 #: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.js:0
-msgid "%s is editing this board. Your change was undone."
-msgstr "%s está editando esta pizarra. Se deshizo su cambio."
-
-#. module: odoo_whiteboard
-#. odoo-javascript
-#: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.js:0
 msgid "Another user"
 msgstr "Otro usuario"
 
@@ -1860,3 +1860,27 @@ msgstr "Acercar"
 #: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.xml:0
 msgid "Zoom out"
 msgstr "Alejar"
+
+#. module: odoo_whiteboard
+#. odoo-javascript
+#: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.xml:0
+msgid "Edit"
+msgstr "Editar"
+
+#. module: odoo_whiteboard
+#. odoo-javascript
+#: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.xml:0
+msgid "Finish editing"
+msgstr "Terminar"
+
+#. module: odoo_whiteboard
+#. odoo-javascript
+#: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.js:0
+msgid "You were inactive and your changes could not be saved. The edit turn was released; your changes are still on screen."
+msgstr "Estuvo inactivo y no se pudieron guardar sus cambios. Se liberó el turno de edición; sus cambios siguen en pantalla."
+
+#. module: odoo_whiteboard
+#. odoo-javascript
+#: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.js:0
+msgid "You were inactive, editing was closed."
+msgstr "Estuvo inactivo; se cerró la edición."

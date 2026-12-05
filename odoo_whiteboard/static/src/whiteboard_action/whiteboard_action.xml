@@ -609,6 +609,19 @@
                             <span><t t-out="this.turnMessage"/></span>
                         </div>
 
+                        <!-- Panels of companion modules (top right, above the zoom bar) -->
+                        <t t-set="boardPanels" t-value="this.boardPanels"/>
+                        <div t-if="boardPanels.length and !this.state.loading and !this.state.fatalError and this.state.boardId"
+                             class="o_whiteboard_panels">
+                            <t t-foreach="boardPanels" t-as="panel" t-key="panel.key">
+                                <t t-component="panel.Component"
+                                   board="this.panelBoard"
+                                   editing="this.state.editing"
+                                   reload="this.reloadBoardExtras"
+                                   finishEditing="this.finishEditingForPanel"/>
+                            </t>
+                        </div>
+
                         <t t-if="this.state.loading">
                             <div class="o_whiteboard_loading">
                                 <span class="oi oi-spin me-2" data-icon="progress_activity"/>
@@ -722,34 +735,54 @@
                             </div>
                         </div>
 
-                        <div class="o_whiteboard_zoom" role="group" aria-label="Zoom">
-                            <button type="button"
-                                    class="o_wb_zoom_button o_wb_zoom_out"
-                                    title="Zoom out"
-                                    aria-label="Zoom out"
-                                    t-on-click="this.zoomOut">
-                                <i class="oi" data-icon="remove"/>
-                            </button>
-                            <button type="button"
-                                    class="o_wb_zoom_button o_wb_zoom_reset"
-                                    title="Reset zoom to 100%"
-                                    aria-label="Reset zoom to 100%"
-                                    t-on-click="this.zoomReset"
-                                    t-out="this.zoomLabel"/>
-                            <button type="button"
-                                    class="o_wb_zoom_button o_wb_zoom_in"
-                                    title="Zoom in"
-                                    aria-label="Zoom in"
-                                    t-on-click="this.zoomIn">
-                                <i class="oi" data-icon="add"/>
-                            </button>
-                            <button type="button"
-                                    class="o_wb_zoom_button o_wb_zoom_fit"
-                                    title="Fit to content"
-                                    aria-label="Fit to content"
-                                    t-on-click="this.zoomFit">
-                                <i class="oi" data-icon="fullscreen"/>
-                            </button>
+                        <div class="o_whiteboard_view_controls">
+                            <div t-if="!this.state.loading and this.state.permissions.can_write and !this.state.accessLost"
+                                 class="o_whiteboard_editbar">
+                                <button t-if="!this.state.editing"
+                                        type="button"
+                                        class="o_wb_button o_wb_button_primary o_wb_edit_start"
+                                        t-on-click="() => this.startEditing()">
+                                    <i class="oi" data-icon="edit"/>
+                                    <span>Edit</span>
+                                </button>
+                                <button t-else=""
+                                        type="button"
+                                        class="o_wb_button o_wb_button_primary o_wb_edit_finish"
+                                        t-on-click="() => this.finishEditing()">
+                                    <i class="oi" data-icon="check"/>
+                                    <span>Finish editing</span>
+                                </button>
+                            </div>
+
+                            <div class="o_whiteboard_zoom" role="group" aria-label="Zoom">
+                                <button type="button"
+                                        class="o_wb_zoom_button o_wb_zoom_out"
+                                        title="Zoom out"
+                                        aria-label="Zoom out"
+                                        t-on-click="this.zoomOut">
+                                    <i class="oi" data-icon="remove"/>
+                                </button>
+                                <button type="button"
+                                        class="o_wb_zoom_button o_wb_zoom_reset"
+                                        title="Reset zoom to 100%"
+                                        aria-label="Reset zoom to 100%"
+                                        t-on-click="this.zoomReset"
+                                        t-out="this.zoomLabel"/>
+                                <button type="button"
+                                        class="o_wb_zoom_button o_wb_zoom_in"
+                                        title="Zoom in"
+                                        aria-label="Zoom in"
+                                        t-on-click="this.zoomIn">
+                                    <i class="oi" data-icon="add"/>
+                                </button>
+                                <button type="button"
+                                        class="o_wb_zoom_button o_wb_zoom_fit"
+                                        title="Fit to content"
+                                        aria-label="Fit to content"
+                                        t-on-click="this.zoomFit">
+                                    <i class="oi" data-icon="fullscreen"/>
+                                </button>
+                            </div>
                         </div>
 
                         <div t-attf-class="o_whiteboard_stage #{this.state.panning ? 'is-panning' : ''}"

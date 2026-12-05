@@ -46,6 +46,9 @@ const AUTOSAVE_RETRY_MS = 10000;
 const TURN_POLL_MS = 3000;      // how often an open shared board checks the turn
 const TURN_RENEW_MS = 10000;    // renew the held turn at most this often
 
+// Edit mode closes itself (saving first) after this long without changes.
+const EDIT_IDLE_MS = 5 * 60 * 1000;
+
 // Used when the server payload has no "permissions" (older server code).
 const OWNER_PERMISSIONS = Object.freeze({
     is_owner: true,
@@ -72,6 +75,9 @@ const LARGE_BOARD_JSON_BYTES = 384 * 1024;
 
 const CANVAS_BACKGROUND_COLOR = "#ffffff";
 
+// Companion modules add panels over the canvas: entries {Component, sequence}.
+const boardPanelsRegistry = registry.category("odoo_whiteboard.board_panels");
+
 // Must match MAX_BOARD_NAME_LENGTH on the server.
 const BOARD_NAME_MAX_LENGTH = 120;
 
@@ -85,7 +91,12 @@ export class WhiteboardAction extends Component {
         this.canvasRef = signal.ref();
         this.wrapRef = signal.ref();
 
-        const rawBoardId = this.props.action?.params?.board_id;
+        // Back from a panel link: the board shown when leaving (global state)
+        // wins over the board the action was opened with.
+        const rawBoardId = (
+            this.props.globalState?.whiteboard_board_id
+            || this.props.action?.params?.board_id
+        );
         const parsedBoardId = rawBoardId ? parseInt(rawBoardId, 10) : null;
 
         this.initialBoardId = Number.isFinite(parsedBoardId) ? parsedBoardId : null;
@@ -113,6 +124,8 @@ export class WhiteboardAction extends Component {
             panning: false,
             boardRevision: null,
             dirty: false,
+            // Boards open in view mode; "Edit" enters edit mode, "Finish editing" leaves it.
+            editing: false,
             canUndo: false,
             canRedo: false,
 
@@ -139,6 +152,8 @@ export class WhiteboardAction extends Component {
 
             permissions: { ...OWNER_PERMISSIONS },
             accessLost: false,
+            // Companion-module data for the open board (payload.extras).
+            boardExtras: {},
 
             // Edit turn: lock is false or {user_name, is_mine, expires_in}.
             lock: false,
@@ -182,7 +197,14 @@ export class WhiteboardAction extends Component {
         this._onWindowFocus = () => void this._refreshBoardStatus();
         this._turnRenewAfter = 0;
         this._turnPromise = null;
+        this._takingTurn = null;
+        this._releasingTurn = null;
         this._turnPollTimer = null;
+        this._editIdleMs = EDIT_IDLE_MS;
+        this._editIdleTimer = null;
+        // The idle exit could not save: the turn was given back and is not
+        // renewed until the user acts again (the work stays on screen).
+        this._idleExpired = false;
 
         this._beforeUnload = (ev) => {
             if (!this.state.dirty) {
@@ -219,11 +241,19 @@ export class WhiteboardAction extends Component {
         useSetupAction({
             beforeUnload: this._beforeUnload,
             beforeLeave: this._beforeLeave,
+            getGlobalState: () => (
+                this.state.boardId
+                    ? { whiteboard_board_id: this.state.boardId }
+                    : {}
+            ),
         });
+
+        this.reloadBoardExtras = this.reloadBoardExtras.bind(this);
+        this.finishEditingForPanel = () => this.finishEditing();
 
         /*
          * Space held: the next drag pans the view instead of drawing.
-         * Works on read-only boards too: it only moves the view.
+         * Works for every role, viewers included.
          */
         this._onPanKey = (ev) => {
             if (ev.type === "blur") {
@@ -439,10 +469,21 @@ export class WhiteboardAction extends Component {
                 );
 
                 this._turnPollTimer = window.setInterval(() => {
+                    if (!this.state.permissions.uses_lock) {
+                        return;
+                    }
+
+                    // Keep the turn while in edit mode, even in a hidden
+                    // tab (the edit idle timeout still ends it).
                     if (
-                        this.state.permissions.uses_lock
-                        && document.visibilityState === "visible"
+                        this.state.editing
+                        && !this._idleExpired
+                        && Date.now() >= this._turnRenewAfter
                     ) {
+                        void this._ensureTurn();
+                    }
+
+                    if (document.visibilityState === "visible") {
                         void this._refreshBoardStatus();
                     }
                 }, TURN_POLL_MS);
@@ -479,7 +520,24 @@ export class WhiteboardAction extends Component {
             window.removeEventListener("keyup", this._onPanKey);
             window.removeEventListener("blur", this._onPanKey);
 
+            // Leaving the whiteboard while editing a shared board: give the
+            // turn back now instead of letting it expire.
+            if (
+                this.state.editing
+                && this.state.permissions.uses_lock
+                && this.state.lock?.is_mine
+                && this.state.boardId
+            ) {
+                // The unprotected service: this component is going away.
+                this.env.services.orm.silent.call(
+                    "whiteboard.board",
+                    "release_board_lock",
+                    [this.state.boardId]
+                ).catch(() => {});
+            }
+
             this._cancelAutosave();
+            this._stopEditIdleTimer();
 
             if (this._historyTimer) {
                 clearTimeout(this._historyTimer);
@@ -492,6 +550,64 @@ export class WhiteboardAction extends Component {
         });
     }
 
+    /* ---------------------------------------------------------------------
+     * Board panels (registry "odoo_whiteboard.board_panels")
+     * ------------------------------------------------------------------- */
+
+    get boardPanels() {
+        return boardPanelsRegistry
+            .getEntries()
+            .map(([key, entry]) => ({ key, ...entry }))
+            .filter((entry) => entry.Component)
+            .sort((a, b) => (a.sequence ?? 100) - (b.sequence ?? 100));
+    }
+
+    get panelBoard() {
+        return {
+            id: this.state.boardId,
+            name: this.state.boardName,
+            revision: this.state.boardRevision,
+            permissions: this.state.permissions,
+            extras: this.state.boardExtras,
+        };
+    }
+
+    _normalizeExtras(extras) {
+        return extras && typeof extras === "object" && !Array.isArray(extras)
+            ? extras
+            : {};
+    }
+
+    /**
+     * Re-read the open board's extras only (e.g. after a panel linked a
+     * record). The drawing, its revision and the edit mode are left alone,
+     * so unsaved work is never touched.
+     */
+    async reloadBoardExtras() {
+        const boardId = this.state.boardId;
+
+        if (!boardId) {
+            return false;
+        }
+
+        try {
+            const result = await this.orm.call(
+                "whiteboard.board",
+                "get_board_data",
+                [boardId]
+            );
+
+            if (result?.error || this.state.boardId !== boardId) {
+                return false;
+            }
+
+            this.state.boardExtras = this._normalizeExtras(result.extras);
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
     // -------------------------------------------------------------------------
     // Permissions (see _board_permissions on the server)
     // -------------------------------------------------------------------------
@@ -499,6 +615,7 @@ export class WhiteboardAction extends Component {
     get canEdit() {
         return (
             !!this.state.permissions.can_write
+            && this.state.editing
             && !this.state.accessLost
             && !this.state.turnOther
         );
@@ -530,6 +647,7 @@ export class WhiteboardAction extends Component {
     get canRename() {
         return (
             !!this.state.permissions.can_rename
+            && this.state.editing
             && !this.state.accessLost
         );
     }
@@ -554,7 +672,289 @@ export class WhiteboardAction extends Component {
             this._turnRenewAfter = 0;
         }
 
+        if (!this.state.permissions.can_write) {
+            this._leaveEditMode();
+        }
+
         this._applyEditability();
+    }
+
+    /** Every board opened (load, switch, reload, discard, new, duplicate) starts in view mode. */
+    _openInViewMode() {
+        this._leaveEditMode();
+        this._applyEditability();
+    }
+
+    /** Back to view mode without saving (the caller decides about the work). */
+    _leaveEditMode() {
+        this._stopEditIdleTimer();
+        this.state.editing = false;
+    }
+
+    // -------------------------------------------------------------------------
+    // View mode / edit mode ("Edit" and "Finish editing")
+    // -------------------------------------------------------------------------
+
+    /** Enter edit mode. Resolves true when the board can be edited. */
+    async startEditing() {
+        this._idleExpired = false;
+
+        if (
+            !this.canvas
+            || this.state.loading
+            || !this.state.permissions.can_write
+            || this.state.accessLost
+        ) {
+            return false;
+        }
+
+        if (!this.state.editing) {
+            if (this.state.permissions.uses_lock) {
+                // A second click while the turn is requested waits for it.
+                if (!this._takingTurn) {
+                    this._takingTurn = this._takeTurnForEditing().finally(() => {
+                        this._takingTurn = null;
+                    });
+                }
+
+                if (!(await this._takingTurn)) {
+                    return this.state.editing && this.canEdit;
+                }
+
+                if (this.state.editing) {
+                    return this.canEdit;
+                }
+            }
+
+            this.state.editing = true;
+            this._applyEditability();
+        }
+
+        this._restartEditIdleTimer();
+        return this.canEdit;
+    }
+
+    /**
+     * Shared board: ask for the edit turn before entering edit mode. When
+     * someone else holds it, stay in view mode with the amber notice.
+     */
+    async _takeTurnForEditing() {
+        // Edit right after Finish editing: let the release reach the server first.
+        if (this._releasingTurn) {
+            await this._releasingTurn;
+        }
+
+        const boardId = this.state.boardId;
+        let result;
+
+        try {
+            result = await this.orm.silent.call(
+                "whiteboard.board",
+                "acquire_board_lock",
+                [boardId]
+            );
+        } catch {
+            this.notification.add(
+                _t("Could not start editing. Check your connection and try again."),
+                { type: "danger" }
+            );
+            return false;
+        }
+
+        if (boardId !== this.state.boardId || this.state.editing) {
+            return false;
+        }
+
+        if (result?.access_denied) {
+            this._setAccessLost();
+            return false;
+        }
+
+        this.state.lock = result?.lock || false;
+
+        if (!result?.ok) {
+            this._turnRenewAfter = 0;
+            this.state.turnOther = true;
+            this._applyEditability();
+            return false;
+        }
+
+        this._turnRenewAfter = Date.now() + TURN_RENEW_MS;
+        this.state.turnOther = false;
+
+        // Show the latest saved version (and current permissions) before
+        // editing: someone may have saved since this tab last looked.
+        await this._refreshBoardStatusNow(boardId);
+
+        return (
+            boardId === this.state.boardId
+            && !this.state.editing
+            && !this.state.accessLost
+            && !!this.state.permissions.can_write
+            && !this.state.turnOther
+        );
+    }
+
+    /** Give the turn back (shared boards). Errors are ignored: it expires. */
+    async _releaseTurn(boardId) {
+        // An acquire in flight could take the turn again after the release.
+        if (this._turnPromise) {
+            await this._turnPromise.catch(() => {});
+        }
+
+        this._turnRenewAfter = 0;
+
+        let result;
+
+        try {
+            result = await this.orm.silent.call(
+                "whiteboard.board",
+                "release_board_lock",
+                [boardId]
+            );
+        } catch {
+            return;
+        }
+
+        if (boardId !== this.state.boardId || this.state.editing) {
+            return;
+        }
+
+        if (result?.access_denied) {
+            this._setAccessLost();
+            return;
+        }
+
+        // Unshared boards answer without "lock".
+        if (result && "lock" in result) {
+            this.state.lock = result.lock || false;
+        }
+    }
+
+    /**
+     * Save pending changes and go back to view mode. Resolves true when edit
+     * mode was left; false when the save failed or hit a conflict (the work
+     * and the conflict choices stay on screen, still in edit mode).
+     */
+    async finishEditing({ idle = false } = {}) {
+        if (!this.state.editing) {
+            return true;
+        }
+
+        if (!idle) {
+            this._idleExpired = false;  // "Finish editing", switching boards...: the user acts
+        }
+
+        this._stopEditIdleTimer();
+
+        // Let an autosave already in flight finish first.
+        while (this.state.saving) {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+
+        // Typing only marks the board dirty when the debounced history entry
+        // is pushed: push it now so the last keystrokes are saved.
+        this._flushDebouncedHistory();
+
+        if (
+            this.state.editing
+            && this.state.dirty
+            && !this.state.saveConflict
+            && !this.state.accessLost
+        ) {
+            await this._saveBoard({ manual: true });
+        }
+
+        if (!this.state.editing) {
+            return true;  // a board load already left edit mode
+        }
+
+        if (this.state.dirty || this.state.saveConflict || this.state.saving) {
+            if (!idle && !this.state.saveConflict && !this.state.accessLost) {
+                this._restartEditIdleTimer();
+            }
+            return false;
+        }
+
+        this.state.editing = false;
+        this._applyEditability();
+
+        if (this.state.permissions.uses_lock && this.state.boardId) {
+            this._releasingTurn = this._releaseTurn(this.state.boardId).finally(() => {
+                this._releasingTurn = null;
+            });
+            await this._releasingTurn;
+        }
+
+        return true;
+    }
+
+    _stopEditIdleTimer() {
+        if (this._editIdleTimer) {
+            clearTimeout(this._editIdleTimer);
+            this._editIdleTimer = null;
+        }
+    }
+
+    /** (Re)start the inactivity countdown of edit mode. */
+    _restartEditIdleTimer() {
+        this._stopEditIdleTimer();
+
+        if (!this.state.editing) {
+            return;
+        }
+
+        this._editIdleTimer = window.setTimeout(
+            () => void this._onEditIdle(),
+            this._editIdleMs
+        );
+    }
+
+    async _onEditIdle() {
+        this._editIdleTimer = null;
+
+        if (!this.state.editing) {
+            return;
+        }
+
+        if (await this.finishEditing({ idle: true })) {
+            this.notification.add(
+                _t("You were inactive, editing was closed."),
+                { type: "info" }
+            );
+            return;
+        }
+
+        // The save failed (server error, conflict...). Never hold the turn
+        // forever: give it back and stop renewing it. The work stays on
+        // screen; if someone else takes the turn, the conflict choices
+        // protect it. Any new change or "Finish editing" asks for the turn again.
+        if (
+            !this.state.editing
+            || !this.state.permissions.uses_lock
+            || this.state.accessLost
+            || this._idleExpired
+        ) {
+            return;
+        }
+
+        this._idleExpired = true;
+        this._cancelAutosave();
+
+        if (this.state.lock?.is_mine && this.state.boardId && !this.state.saveConflict) {
+            this.notification.add(
+                _t("You were inactive and your changes could not be saved. The edit turn was released; your changes are still on screen."),
+                { type: "warning" }
+            );
+        }
+
+        if (this.state.boardId && !this.state.turnOther) {
+            const boardId = this.state.boardId;
+            this._releasingTurn = this._releaseTurn(boardId).finally(() => {
+                this._releasingTurn = null;
+            });
+            await this._releasingTurn;
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -562,17 +962,17 @@ export class WhiteboardAction extends Component {
     // -------------------------------------------------------------------------
 
     /**
-     * Make sure this tab holds the edit turn before (or right after) a change.
-     * Resolves true when editing may continue.
+     * Renew the edit turn taken by "Edit" (shared boards), at most every
+     * TURN_RENEW_MS. Resolves true when editing may continue.
      */
-    /**
-     * ``freshBurst``: the change that needs the turn is the only unsaved work,
-     * so a denial may drop it by reloading. Otherwise older unsaved work is
-     * kept on screen and the conflict choices are offered.
-     */
-    _ensureTurn(freshBurst = false) {
+    _ensureTurn() {
         if (!this.state.permissions.uses_lock || !this.canEdit) {
             return Promise.resolve(this.canEdit);
+        }
+
+        // Given back after a failed idle exit: only a user action takes it again.
+        if (this._idleExpired) {
+            return Promise.resolve(false);
         }
 
         if (Date.now() < this._turnRenewAfter) {
@@ -580,7 +980,7 @@ export class WhiteboardAction extends Component {
         }
 
         if (!this._turnPromise) {
-            this._turnPromise = this._acquireTurn(freshBurst).finally(() => {
+            this._turnPromise = this._acquireTurn().finally(() => {
                 this._turnPromise = null;
             });
         }
@@ -588,7 +988,7 @@ export class WhiteboardAction extends Component {
         return this._turnPromise;
     }
 
-    async _acquireTurn(freshBurst = false) {
+    async _acquireTurn() {
         const boardId = this.state.boardId;
         let result;
 
@@ -617,38 +1017,8 @@ export class WhiteboardAction extends Component {
             return true;
         }
 
-        // Someone else is editing: block. A fresh change is dropped by
-        // reloading the last saved version; older unsaved work stays on
-        // screen with the conflict choices (save as my board, export...).
-        this._turnRenewAfter = 0;
-        this.state.lock = result?.lock || false;
-        this.state.turnOther = true;
-        this._cancelAutosave();
-        this._applyEditability();
-
-        if (!freshBurst) {
-            this._autosaveBlockedReason = "conflict";
-            this.state.saveConflict = true;
-            this._setSaveStatus("error", _t("Save conflict"));
-            this.notification.add(
-                _t(
-                    "%s is editing this board. Your unsaved changes are still on screen.",
-                    this.state.lock?.user_name || _t("Another user")
-                ),
-                { type: "warning" }
-            );
-            return false;
-        }
-
-        this.notification.add(
-            _t(
-                "%s is editing this board. Your change was undone.",
-                this.state.lock?.user_name || _t("Another user")
-            ),
-            { type: "warning" }
-        );
-
-        await this._reloadCurrentBoard();
+        // The turn was lost (expired) and someone else took it.
+        this._onTurnTaken(result?.lock || false);
         return false;
     }
 
@@ -666,16 +1036,47 @@ export class WhiteboardAction extends Component {
         }
     }
 
+    /**
+     * Someone else holds the turn. In edit mode, unsaved work stays on screen
+     * with the conflict choices; with nothing unsaved, back to view mode.
+     */
+    _onTurnTaken(lock) {
+        this.state.lock = lock || false;
+        this.state.turnOther = true;
+        this._turnRenewAfter = 0;
+        this._cancelAutosave();
+
+        if (this.state.editing) {
+            if (this.state.dirty && !this.state.accessLost) {
+                this._stopEditIdleTimer();
+
+                if (!this.state.saveConflict) {
+                    this._autosaveBlockedReason = "conflict";
+                    this.state.saveConflict = true;
+                    this._setSaveStatus("error", _t("Save conflict"));
+                    this.notification.add(
+                        _t(
+                            "%s is editing this board. Your unsaved changes are still on screen.",
+                            this.state.lock?.user_name || _t("Another user")
+                        ),
+                        { type: "warning" }
+                    );
+                }
+            } else if (!this.state.dirty) {
+                this._leaveEditMode();
+            }
+        }
+
+        this._applyEditability();
+    }
+
     /** Apply the turn reported by get_board_status. */
     async _applyTurnStatus(lock, revision) {
         this.state.lock = lock || false;
 
         if (lock && !lock.is_mine) {
             if (!this.state.turnOther) {
-                this.state.turnOther = true;
-                this._turnRenewAfter = 0;
-                this._cancelAutosave();
-                this._applyEditability();
+                this._onTurnTaken(lock);
             }
             return;
         }
@@ -725,6 +1126,7 @@ export class WhiteboardAction extends Component {
 
     /** The board can no longer be read or written by this user. */
     _setAccessLost() {
+        this._leaveEditMode();
         this.state.accessLost = true;
         this.state.saveConflict = false;
         this._autosaveBlockedReason = "access";
@@ -802,6 +1204,12 @@ export class WhiteboardAction extends Component {
             return;
         }
 
+        // Save, release the turn and leave edit mode first; stay on the
+        // board when that fails (the error or conflict is on screen).
+        if (this.state.editing && !(await this.finishEditing())) {
+            return;
+        }
+
         if (
             this.state.dirty
             && !window.confirm(_t("You have unsaved changes. Duplicate the saved version and discard them?"))
@@ -829,7 +1237,16 @@ export class WhiteboardAction extends Component {
 
             const applied = await this._applyBoardPayload(result);
 
+            if (applied) {
+                this._openInViewMode();
+            }
+
             await this._loadBoardsList();
+
+            // e.g. what a companion module did not copy
+            for (const notice of Array.isArray(result.notices) ? result.notices : []) {
+                this.notification.add(notice, { type: "warning" });
+            }
 
             if (!applied) {
                 this.notification.add(
@@ -1252,10 +1669,11 @@ export class WhiteboardAction extends Component {
             return;
         }
 
-        const freshBurst = !this.state.dirty;
         this._canvasDirty = true;
         this._canvasChangeVersion += 1;
-        void this._ensureTurn(freshBurst);
+        this._idleExpired = false;
+        this._restartEditIdleTimer();
+        void this._ensureTurn();
 
         this._clearRecoverableAutosaveBlock();
         this._syncDirtyState();
@@ -1305,6 +1723,8 @@ export class WhiteboardAction extends Component {
 
         if (this.state.dirty) {
             this._setSaveStatus("unsaved");
+            this._idleExpired = false;
+            this._restartEditIdleTimer();
             void this._ensureTurn();
             this._scheduleAutosave();
         }
@@ -1687,6 +2107,7 @@ export class WhiteboardAction extends Component {
     undo() {
         if (
             !this.canvas
+            || !this.canEdit
             || this._isApplyingHistory
         ) {
             return;
@@ -1752,6 +2173,7 @@ export class WhiteboardAction extends Component {
     redo() {
         if (
             !this.canvas
+            || !this.canEdit
             || this._isApplyingHistory
         ) {
             return;
@@ -2118,6 +2540,13 @@ export class WhiteboardAction extends Component {
             this.notification.add(_t("Reconcile the pending recovery before changing boards."), {type: "warning"});
             return;
         }
+
+        // Save, release the turn and leave edit mode first; stay on the
+        // board when that fails (the error or conflict is on screen).
+        if (this.state.editing && !(await this.finishEditing())) {
+            return;
+        }
+
         if (this.state.dirty) {
             const confirmed = window.confirm(_t("You have unsaved changes. Create a new board and discard them?"));
             if (!confirmed) return;
@@ -2140,6 +2569,10 @@ export class WhiteboardAction extends Component {
             const applied = await this._applyBoardPayload(
                 result
             );
+
+            if (applied) {
+                this._openInViewMode();
+            }
 
             await this._loadBoardsList();
 
@@ -2190,6 +2623,18 @@ export class WhiteboardAction extends Component {
         const previousBoardId = (
             this.state.boardId
         );
+
+        // Save, release the turn and leave edit mode first; stay on the
+        // board when that fails (the error or conflict is on screen).
+        if (this.state.editing && !(await this.finishEditing())) {
+            ev.target.value = (
+                previousBoardId
+                    ? String(previousBoardId)
+                    : ""
+            );
+
+            return;
+        }
 
         if (this.state.dirty) {
             const confirmed = window.confirm(
@@ -3014,7 +3459,7 @@ export class WhiteboardAction extends Component {
     }
 
     deleteSelectedObjects() {
-        if (!this.canvas) {
+        if (!this.canvas || !this.canEdit) {
             return;
         }
 
@@ -3227,6 +3672,8 @@ export class WhiteboardAction extends Component {
                 return false;
             }
 
+            this._openInViewMode();
+
             await this._loadBoardsList();
 
             return true;
@@ -3377,12 +3824,14 @@ export class WhiteboardAction extends Component {
         );
 
         this._nameDirty = false;
+        this._idleExpired = false;
         this._autosaveBlockedReason = null;
         this._autosaveFailureNotified = false;
         this.state.fatalError = "";
         this.state.saveConflict = false;
         this.state.accessLost = false;
         this._setPermissions(payload.permissions);
+        this.state.boardExtras = this._normalizeExtras(payload.extras);
 
         this._runWithoutHistory(() => {
             this._updateAllConnectors();
@@ -3485,6 +3934,7 @@ export class WhiteboardAction extends Component {
 
     async save() {
         this._cancelAutosave();
+        this._idleExpired = false;  // an explicit save asks for the turn again
         await this._saveBoard({ manual: true });
     }
 
@@ -3621,9 +4071,10 @@ export class WhiteboardAction extends Component {
             }
 
             this.state.boardId = result.board.id;
-            // The server keeps the turn for a short grace after a save; the
-            // next change takes it again.
-            this._turnRenewAfter = 0;
+            // A successful save extends the turn on the server for a full TTL.
+            if (this.state.permissions.uses_lock) {
+                this._turnRenewAfter = Date.now() + TURN_RENEW_MS;
+            }
 
             if (Number.isInteger(result.board.revision)) {
                 this.state.boardRevision = result.board.revision;

@@ -1411,15 +1411,32 @@
 }
 
 /* -------------------------------------------------------------------------
- * Zoom controls (view only: they never change the board)
+ * Zoom controls (view only: available to every role)
  * ------------------------------------------------------------------------- */
 
-.o_whiteboard_zoom {
+/* Edit / Finish editing bar next to the zoom controls (bottom right of the canvas). */
+.o_whiteboard_view_controls {
   position: absolute;
   right: 18px;
   bottom: 18px;
   z-index: 6;
 
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.o_whiteboard_editbar {
+  display: inline-flex;
+  padding: 4px;
+
+  border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius-lg);
+  background: var(--wb-surface);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+
+.o_whiteboard_zoom {
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -1464,4 +1481,45 @@
 .o_whiteboard_stage.is-panning,
 .o_whiteboard_stage.is-panning .upper-canvas {
   cursor: grabbing !important;
+}
+
+/* -------------------------------------------------------------------------
+ * Board panels of companion modules (top right; the zoom bar is bottom right)
+ * ------------------------------------------------------------------------- */
+
+.o_whiteboard_panels {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  z-index: 7;
+
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+
+  width: 300px;
+  max-width: calc(100% - 36px);
+  // Never over the Edit / Finish editing bar (bottom: 18px + 48px bar + 8px gap) on short
+  // screens: the panels scroll instead (the zone takes pointer events so its
+  // scrollbar can be used).
+  max-height: calc(100% - 16px - 74px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  &:empty {
+    display: none;
+  }
+}
+
+// Below the amber turn banner (top: 12px, about 32px high) while it is shown.
+.o_whiteboard_turn_banner ~ .o_whiteboard_panels {
+  top: 52px;
+  max-height: calc(100% - 52px - 74px);
+}
+
+[dir="rtl"] .o_whiteboard_panels {
+  right: auto;
+  left: 18px;
+  align-items: flex-start;
 }

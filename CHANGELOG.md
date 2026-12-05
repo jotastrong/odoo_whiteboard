@@ -14,8 +14,9 @@ ODOO_MAJOR.MODULE_MAJOR.MODULE_MINOR.PATCH
 
 - Hooks for companion addons: per-board permissions in the board payload,
   `_check_board_write_fields()` (also applied by `save_my_board()`),
-  `duplicate_board()`, `get_board_status()` and a no-op edit turn
-  (`acquire_board_lock()`, `_board_lock_info()`).
+  `duplicate_board()`, `get_board_status()` and an edit turn
+  (`acquire_board_lock()`, `release_board_lock()`, `_board_lock_info()`; a
+  no-op in the standalone module).
 - The client honors the permissions: read-only canvas and "Read only" badge,
   locked board name, "Duplicate as my board", and an alert with "save my
   version as a new board" / "export PNG" when access to the open board is
@@ -24,6 +25,20 @@ ODOO_MAJOR.MODULE_MAJOR.MODULE_MINOR.PATCH
   stays on screen with the conflict choices.
 - Optional addon `odoo_whiteboard_share`: share a board with internal users
   as editor or viewer.
+- View mode: a board opens read-only. "Edit" switches to editing (and takes
+  the edit turn on shared boards); "Finish editing" (Spanish: "Terminar")
+  saves, releases the turn and returns to view mode. After 5 minutes without
+  activity in edit mode the board saves and returns to view mode by itself;
+  when that save fails, the edit turn is released (never held forever) and
+  the work stays on screen. "New board" and "Duplicate as my board" finish
+  editing first and open the new board in view mode. Zoom and panning work
+  in both modes.
+- Extension point for companion addons: `_board_payload_extras(board)` adds
+  data to the board payload (`extras`), and the client registry
+  `odoo_whiteboard.board_panels` lets an addon show a panel over the canvas
+  (it scrolls instead of covering the Edit bar on short screens).
+  `_duplicate_board_notices(source_board)` lets an addon add warnings to
+  `duplicate_board()` (key `notices`), shown after a duplicate.
 - Zoom and panning: zoom buttons, percentage (click for 100 %) and fit to
   content; Ctrl/Cmd + wheel or pinch zooms towards the cursor, the wheel
   pans, Space + drag or middle-button drag pans. New shapes appear in the
