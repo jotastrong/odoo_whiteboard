@@ -7,7 +7,7 @@
         "viewer. Only the owner manages access, and one person edits a shared "
         "board at a time. See README.md for details."
     ),
-    "version": "20.0.1.0.0",
+    "version": "20.0.1.2.0",
     "category": "Productivity",
     "author": "JP Rodríguez",
     "license": "LGPL-3",
