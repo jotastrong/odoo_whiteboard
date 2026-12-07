@@ -10,6 +10,8 @@
   access rules are unchanged.
 - "New" is available in "Shared" and creates a board owned by the current
   user, as in "My Boards". Delete stays disabled in that list.
+- Migration 20.0.1.2.1 resets the stored translations of the renamed menu and
+  action so the update loads "Compartidas" instead of keeping the old name.
 
 ## [Unreleased]
 
