@@ -6,3 +6,4 @@ from . import test_whiteboard_multicompany
 from . import test_corrective
 from . import test_whiteboard_hooks
 from . import test_whiteboard_i18n
+from . import test_whiteboard_menus

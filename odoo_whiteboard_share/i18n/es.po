@@ -93,6 +93,7 @@ msgstr "Abrir"
 
 #. module: odoo_whiteboard_share
 #: model_terms:ir.ui.view,arch_db:odoo_whiteboard_share.view_whiteboard_board_list_shared
+#: model_terms:ir.ui.view,arch_db:odoo_whiteboard_share.view_whiteboard_board_search_shared
 msgid "Owner"
 msgstr "Dueño"
 
@@ -109,6 +110,16 @@ msgstr "Comparta pizarras privadas con usuarios internos como editores o lectore
 #. module: odoo_whiteboard_share
 #: model:ir.actions.act_window,name:odoo_whiteboard_share.action_whiteboard_shared_with_me
 #: model:ir.ui.menu,name:odoo_whiteboard_share.menu_whiteboard_shared
+msgid "Shared"
+msgstr "Compartidas"
+
+#. module: odoo_whiteboard_share
+#: model_terms:ir.ui.view,arch_db:odoo_whiteboard_share.view_whiteboard_board_search_shared
+msgid "Shared by me"
+msgstr "Compartidas por mí"
+
+#. module: odoo_whiteboard_share
+#: model_terms:ir.ui.view,arch_db:odoo_whiteboard_share.view_whiteboard_board_search_shared
 msgid "Shared with me"
 msgstr "Compartidas conmigo"
 

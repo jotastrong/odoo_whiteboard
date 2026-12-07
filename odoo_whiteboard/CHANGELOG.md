@@ -8,6 +8,16 @@ The version format follows the Odoo module convention:
 ODOO_MAJOR.MODULE_MAJOR.MODULE_MINOR.PATCH
 ```
 
+## [20.0.1.2.1] - 2026-12-07 (Del Pacífico deployment)
+
+### Changed
+
+- The app opens "My Boards" (now the first submenu and the root menu action).
+
+### Removed
+
+- "Open Whiteboard" menu. The client action stays; board buttons use it.
+
 ## [Unreleased]
 
 ### Added

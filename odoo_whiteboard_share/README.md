@@ -17,7 +17,8 @@ again and stays with its owner.
 
 Open **Whiteboard → My Boards**, open a board and use the **Sharing** tab
 (only its owner sees it). Add internal users with a role. Members find the
-board under **Whiteboard → Shared with me**.
+board under **Whiteboard → Shared**, which lists the boards shared with you and
+your own boards that have members (filters "Shared with me" and "Shared by me").
 
 | | Owner | Editor | Viewer |
 |---|:-:|:-:|:-:|

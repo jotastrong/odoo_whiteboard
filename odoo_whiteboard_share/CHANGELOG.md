@@ -1,5 +1,16 @@
 # Changelog
 
+## [20.0.1.2.1] - 2026-12-07 (Del Pacífico deployment)
+
+### Changed
+
+- "Shared with me" becomes "Shared": boards shared with me plus my own boards
+  that have at least one member, with an Owner column and the search filters
+  "Shared with me" and "Shared by me". The domain only filters the view;
+  access rules are unchanged.
+- "New" is available in "Shared" and creates a board owned by the current
+  user, as in "My Boards". Delete stays disabled in that list.
+
 ## [Unreleased]
 
 ### Changed

@@ -447,7 +447,6 @@ msgid "Open Tools to draw, add a shape, or insert a template."
 msgstr "افتح الأدوات للرسم أو إضافة شكل أو إدراج قالب."
 
 #. module: odoo_whiteboard
-#: model:ir.ui.menu,name:odoo_whiteboard.menu_whiteboard_open
 #: model_terms:ir.ui.view,arch_db:odoo_whiteboard.view_whiteboard_board_form
 msgid "Open Whiteboard"
 msgstr "فتح السبورة"

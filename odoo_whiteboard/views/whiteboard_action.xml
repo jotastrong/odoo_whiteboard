@@ -5,13 +5,12 @@
         <field name="tag">odoo_whiteboard.whiteboard_action</field>
     </record>
 
-    <menuitem id="menu_whiteboard_root" name="Whiteboard" sequence="10"/>
-    <menuitem id="menu_whiteboard_open" name="Open Whiteboard" parent="menu_whiteboard_root"
-              action="action_whiteboard_client" sequence="10"/>
+    <!-- The app opens "My Boards"; boards are opened from their buttons. -->
+    <menuitem id="menu_whiteboard_root" name="Whiteboard" sequence="10"
+              action="action_whiteboard_board"/>
     <menuitem id="menu_whiteboard_saved"
               name="My Boards"
               parent="menu_whiteboard_root"
               action="action_whiteboard_board"
-              sequence="20"/>
+              sequence="10"/>
 </odoo>
-
