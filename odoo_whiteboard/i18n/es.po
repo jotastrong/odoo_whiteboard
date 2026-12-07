@@ -1715,7 +1715,7 @@ msgstr "Se desconoce el resultado de la recuperación. Reintenta la misma recupe
 #: code:addons/odoo_whiteboard/static/src/whiteboard_action/whiteboard_action.js:0
 #, python-format
 msgid "Abandon this recovery request? A previous copy may already exist. Your local drawing will remain available."
-msgstr "¿Abandonar esta solicitud de recuperación? Es posible que ya exista una copia. Tu dibujo local seguirá disponible."
+msgstr "¿Abandonar esta solicitud de recuperación? Es posible que ya exista una copia. Su dibujo local seguirá disponible."
 
 #. module: odoo_whiteboard
 #. odoo-javascript
