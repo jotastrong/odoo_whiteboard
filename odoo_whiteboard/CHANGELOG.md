@@ -8,6 +8,13 @@ The version format follows the Odoo module convention:
 ODOO_MAJOR.MODULE_MAJOR.MODULE_MINOR.PATCH
 ```
 
+## [20.0.1.2.2] - 2026-12-10
+
+### Fixed
+
+- App icon on the Enterprise home screen: the root menu declares `web_icon`.
+- `static/description/icon.png` reduced from 1254x1254 (1.2 MB) to 256x256 (same design).
+
 ## [20.0.1.2.1] - 2026-12-07 (Del Pacífico deployment)
 
 ### Changed

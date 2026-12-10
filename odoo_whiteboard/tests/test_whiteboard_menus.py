@@ -45,3 +45,6 @@ class TestWhiteboardMenus(TransactionCase):
         menus = self.env["ir.ui.menu"].with_user(self.user).load_web_menus(False)
         self.assertEqual(menus[self.root.id]["actionID"], self.my_boards.id)
         self.assertEqual(menus[self.root.id]["actionModel"], "ir.actions.act_window")
+
+    def test_root_menu_has_icon(self):
+        self.assertEqual(self.root.web_icon, "odoo_whiteboard,static/description/icon.png")

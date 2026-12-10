@@ -7,6 +7,7 @@
 
     <!-- The app opens "My Boards"; boards are opened from their buttons. -->
     <menuitem id="menu_whiteboard_root" name="Whiteboard" sequence="10"
+              web_icon="odoo_whiteboard,static/description/icon.png"
               action="action_whiteboard_board"/>
     <menuitem id="menu_whiteboard_saved"
               name="My Boards"
